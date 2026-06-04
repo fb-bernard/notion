@@ -1,0 +1,2426 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Suivi Colis">
+  <meta name="theme-color" content="#007AFF">
+  <title>Suivi Colis</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    /* ==================== CSS VARIABLES ==================== */
+    :root {
+      --blue:        #007AFF;
+      --blue-light:  #E8F2FF;
+      --green:       #34C759;
+      --green-light: #E6F9EB;
+      --orange:      #FF9500;
+      --orange-light:#FFF3E0;
+      --yellow:      #FFCC00;
+      --yellow-light:#FFFDE0;
+      --red:         #FF3B30;
+      --red-light:   #FFEBEA;
+      --purple:      #AF52DE;
+      --purple-light:#F4EBFA;
+      --grey:        #8E8E93;
+      --grey-light:  #F2F2F7;
+      --bg:          #F2F2F7;
+      --card-bg:     #FFFFFF;
+      --label:       #000000;
+      --label2:      #3C3C43;
+      --label3:      #6e6e73;
+      --separator:   rgba(60,60,67,0.12);
+      --shadow:      0 2px 12px rgba(0,0,0,0.07);
+      --shadow-lg:   0 8px 32px rgba(0,0,0,0.12);
+      --radius:      16px;
+      --radius-sm:   10px;
+      --tab-height:  calc(56px + env(safe-area-inset-bottom));
+      --header-height: 96px;
+      --transition:  300ms ease;
+      --font:        -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --blue:        #0A84FF;
+        --blue-light:  #1C3252;
+        --green:       #30D158;
+        --green-light: #1A3326;
+        --orange:      #FF9F0A;
+        --orange-light:#332800;
+        --yellow:      #FFD60A;
+        --yellow-light:#332D00;
+        --red:         #FF453A;
+        --red-light:   #3B1210;
+        --purple:      #BF5AF2;
+        --purple-light:#2C1A3A;
+        --grey:        #98989F;
+        --grey-light:  #1C1C1E;
+        --bg:          #000000;
+        --card-bg:     #1C1C1E;
+        --label:       #FFFFFF;
+        --label2:      rgba(235,235,245,0.8);
+        --label3:      rgba(235,235,245,0.5);
+        --separator:   rgba(84,84,88,0.65);
+        --shadow:      0 2px 12px rgba(0,0,0,0.3);
+        --shadow-lg:   0 8px 32px rgba(0,0,0,0.4);
+      }
+    }
+
+    /* ==================== RESET & BASE ==================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--label);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ==================== APP SHELL ==================== */
+    #app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    /* ==================== TAB BAR ==================== */
+    #tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: var(--tab-height);
+      background: rgba(249,249,249,0.85);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      backdrop-filter: blur(20px) saturate(180%);
+      border-top: 0.5px solid var(--separator);
+      display: flex;
+      align-items: flex-start;
+      padding-top: 8px;
+      z-index: 100;
+    }
+    @media (prefers-color-scheme: dark) {
+      #tab-bar { background: rgba(28,28,30,0.85); }
+    }
+
+    .tab-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 0;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+      border: none;
+      background: none;
+      color: var(--grey);
+      font-family: var(--font);
+      -webkit-appearance: none;
+    }
+    .tab-item:active { transform: scale(0.9); }
+    .tab-item.active { color: var(--blue); }
+    .tab-icon {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tab-icon svg { width: 24px; height: 24px; stroke-width: 1.8; }
+    .tab-label {
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: -0.1px;
+    }
+
+    /* ==================== VIEW CONTAINER ==================== */
+    #view-container {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .view {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      padding-bottom: var(--tab-height);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition), transform var(--transition);
+      transform: translateX(20px);
+    }
+    .view.active {
+      opacity: 1;
+      pointer-events: all;
+      transform: translateX(0);
+    }
+    .view.slide-from-left { transform: translateX(-20px); }
+
+    /* ==================== HEADERS ==================== */
+    .view-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(242,242,247,0.92);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      backdrop-filter: blur(20px) saturate(180%);
+      padding: env(safe-area-inset-top) 0 0;
+      border-bottom: 0.5px solid transparent;
+      transition: border-color 0.2s;
+    }
+    .view-header.scrolled { border-color: var(--separator); }
+    @media (prefers-color-scheme: dark) {
+      .view-header { background: rgba(0,0,0,0.92); }
+    }
+
+    .header-inner {
+      padding: 12px 20px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 44px;
+    }
+    .large-title {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      line-height: 1.15;
+      color: var(--label);
+    }
+    .header-title-small {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--label);
+    }
+    .header-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--card-bg);
+      border: none;
+      color: var(--blue);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+      box-shadow: var(--shadow);
+      -webkit-appearance: none;
+      font-family: var(--font);
+    }
+    .header-btn:active { background: var(--separator); transform: scale(0.9); }
+    .header-btn svg { width: 18px; height: 18px; stroke-width: 2; }
+
+    .back-btn {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: none;
+      border: none;
+      color: var(--blue);
+      font-size: 17px;
+      font-weight: 400;
+      cursor: pointer;
+      padding: 4px 0;
+      font-family: var(--font);
+      -webkit-appearance: none;
+    }
+    .back-btn svg { width: 22px; height: 22px; stroke-width: 2; }
+    .back-btn:active { opacity: 0.6; }
+
+    /* ==================== SEARCH BAR ==================== */
+    .search-container {
+      padding: 4px 16px 10px;
+    }
+    .search-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--card-bg);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      gap: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    @media (prefers-color-scheme: dark) {
+      .search-wrap { background: #2C2C2E; }
+    }
+    .search-wrap svg { width: 16px; height: 16px; color: var(--grey); flex-shrink: 0; }
+    .search-wrap input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      color: var(--label);
+      outline: none;
+      font-family: var(--font);
+      -webkit-appearance: none;
+    }
+    .search-wrap input::placeholder { color: var(--grey); }
+
+    /* ==================== FILTER CHIPS ==================== */
+    .filter-chips {
+      display: flex;
+      gap: 8px;
+      padding: 0 16px 12px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .filter-chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 500;
+      border: 1.5px solid var(--separator);
+      background: var(--card-bg);
+      color: var(--label3);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      white-space: nowrap;
+    }
+    .chip.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: white;
+    }
+    .chip:active { transform: scale(0.95); }
+
+    /* ==================== PACKAGE CARDS ==================== */
+    .packages-list {
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 16px;
+    }
+
+    .pkg-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      position: relative;
+    }
+    .pkg-card:active { transform: scale(0.98); box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+
+    .pkg-card-inner {
+      padding: 14px 16px;
+    }
+
+    .pkg-card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .carrier-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--blue-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .pkg-info { flex: 1; min-width: 0; }
+    .pkg-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--label);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .pkg-tracking {
+      font-size: 12px;
+      color: var(--label3);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status-badge {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .pkg-card-bottom {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .pkg-location {
+      flex: 1;
+      font-size: 13px;
+      color: var(--label3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .pkg-location svg { width: 12px; height: 12px; flex-shrink: 0; }
+    .pkg-date {
+      font-size: 12px;
+      color: var(--label3);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Progress bar */
+    .pkg-progress {
+      margin-top: 10px;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .progress-label {
+      font-size: 11px;
+      color: var(--label3);
+      font-weight: 500;
+    }
+    .progress-track {
+      height: 4px;
+      background: var(--grey-light);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    @media (prefers-color-scheme: dark) {
+      .progress-track { background: #3A3A3C; }
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.6s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    /* Delete btn */
+    .pkg-delete-btn {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--red-light);
+      border: none;
+      color: var(--red);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.15s;
+      pointer-events: none;
+      font-family: var(--font);
+    }
+    .pkg-delete-btn svg { width: 14px; height: 14px; stroke-width: 2.5; }
+    .pkg-card.show-delete .pkg-delete-btn {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .pkg-card.show-delete .pkg-delete-btn:active { transform: scale(0.85); }
+
+    /* ==================== EMPTY STATE ==================== */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 32px;
+      text-align: center;
+      gap: 12px;
+    }
+    .empty-icon {
+      font-size: 64px;
+      margin-bottom: 4px;
+      filter: grayscale(0.2);
+    }
+    .empty-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--label);
+    }
+    .empty-subtitle {
+      font-size: 15px;
+      color: var(--label3);
+      line-height: 1.5;
+    }
+    .empty-cta {
+      margin-top: 12px;
+      padding: 12px 28px;
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .empty-cta:active { transform: scale(0.96); opacity: 0.85; }
+
+    /* ==================== DETAIL VIEW ==================== */
+    #view-detail {
+      background: var(--bg);
+    }
+
+    .detail-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .detail-hero {
+      margin: 12px 16px;
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+    .detail-hero-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .detail-carrier-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: var(--blue-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+    .detail-hero-info { flex: 1; min-width: 0; }
+    .detail-pkg-name {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--label);
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .detail-carrier {
+      font-size: 14px;
+      color: var(--label3);
+      margin-bottom: 8px;
+    }
+    .detail-tracking-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .detail-tracking-num {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--blue);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      padding: 4px 10px;
+      background: var(--blue-light);
+      border-radius: 8px;
+      transition: opacity 0.15s;
+      word-break: break-all;
+    }
+    .detail-tracking-num:active { opacity: 0.7; }
+    .detail-copy-hint {
+      font-size: 11px;
+      color: var(--label3);
+    }
+
+    .detail-hero-meta {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 14px;
+      border-top: 0.5px solid var(--separator);
+    }
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .meta-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--label3);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .meta-value {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--label);
+    }
+
+    .detail-actions {
+      display: flex;
+      gap: 10px;
+      margin: 0 16px 12px;
+    }
+    .action-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .action-btn:active { transform: scale(0.96); opacity: 0.85; }
+    .action-btn svg { width: 16px; height: 16px; stroke-width: 2.2; }
+    .action-btn.primary { background: var(--blue); color: white; }
+    .action-btn.secondary { background: var(--card-bg); color: var(--blue); box-shadow: var(--shadow); }
+
+    /* ==================== TIMELINE ==================== */
+    .timeline-section {
+      margin: 0 16px;
+    }
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--label);
+      margin-bottom: 12px;
+      padding: 0 2px;
+    }
+
+    .timeline {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .timeline-item {
+      display: flex;
+      gap: 14px;
+      position: relative;
+      padding-bottom: 24px;
+      animation: slideInUp 0.35s ease both;
+    }
+    .timeline-item:last-child { padding-bottom: 0; }
+
+    @keyframes slideInUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .timeline-left {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      width: 20px;
+    }
+    .timeline-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2.5px solid var(--grey);
+      background: var(--card-bg);
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+      margin-top: 2px;
+      transition: all 0.3s;
+    }
+    .timeline-dot.filled {
+      width: 18px;
+      height: 18px;
+      border: none;
+      margin-top: 0;
+      margin-left: -2px;
+      box-shadow: 0 0 0 4px rgba(0,122,255,0.15);
+    }
+    .timeline-line {
+      flex: 1;
+      width: 2px;
+      background: var(--separator);
+      margin-top: 4px;
+      border-radius: 1px;
+    }
+    .timeline-item:last-child .timeline-line { display: none; }
+
+    .timeline-content {
+      flex: 1;
+      background: var(--card-bg);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .timeline-content.latest {
+      border-left: 3px solid var(--blue);
+    }
+    .timeline-event-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .timeline-desc {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--label);
+      flex: 1;
+      line-height: 1.4;
+    }
+    .timeline-time {
+      font-size: 11px;
+      color: var(--label3);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .timeline-location {
+      font-size: 12px;
+      color: var(--label3);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .timeline-location svg { width: 11px; height: 11px; }
+
+    .add-event-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      background: var(--card-bg);
+      border: 1.5px dashed var(--separator);
+      border-radius: var(--radius-sm);
+      color: var(--blue);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      transition: background 0.15s, transform 0.15s;
+    }
+    .add-event-btn:active { background: var(--blue-light); transform: scale(0.98); }
+    .add-event-btn svg { width: 18px; height: 18px; stroke-width: 2; }
+
+    .timeline-notes {
+      background: var(--card-bg);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      margin-top: 16px;
+      margin-bottom: 16px;
+    }
+    .notes-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--label3);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .notes-text {
+      font-size: 14px;
+      color: var(--label);
+      line-height: 1.6;
+    }
+
+    /* ==================== ADD PACKAGE FORM ==================== */
+    #view-add {
+      background: var(--bg);
+    }
+
+    .form-body {
+      padding: 16px;
+    }
+
+    .form-section {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .form-row {
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      min-height: 50px;
+      border-bottom: 0.5px solid var(--separator);
+      gap: 12px;
+    }
+    .form-row:last-child { border-bottom: none; }
+
+    .form-label {
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--label);
+      width: 140px;
+      flex-shrink: 0;
+    }
+    .form-label.required::after {
+      content: ' *';
+      color: var(--red);
+      font-size: 13px;
+    }
+
+    .form-input, .form-select, .form-textarea {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 15px;
+      color: var(--label);
+      outline: none;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      text-align: right;
+      padding: 13px 0;
+    }
+    .form-input::placeholder, .form-textarea::placeholder { color: var(--label3); }
+    .form-select { cursor: pointer; }
+    .form-select option { background: var(--card-bg); color: var(--label); }
+
+    .form-textarea {
+      text-align: left;
+      resize: none;
+      min-height: 80px;
+      padding: 14px 0;
+      line-height: 1.5;
+      width: 100%;
+    }
+
+    .form-textarea-row {
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 12px 16px;
+    }
+    .form-textarea-row .form-label { width: auto; margin-bottom: 6px; }
+
+    .submit-btn {
+      width: 100%;
+      padding: 16px;
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      transition: transform 0.15s, opacity 0.15s;
+      box-shadow: 0 4px 16px rgba(0,122,255,0.35);
+    }
+    .submit-btn:active { transform: scale(0.97); opacity: 0.9; }
+    .submit-btn.danger { background: var(--red); box-shadow: 0 4px 16px rgba(255,59,48,0.35); }
+
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      15%,45%,75% { transform: translateX(-6px); }
+      30%,60%,90% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.4s ease; }
+
+    /* ==================== SETTINGS VIEW ==================== */
+    #view-settings {
+      background: var(--bg);
+    }
+
+    .settings-group {
+      margin: 16px;
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .settings-row {
+      display: flex;
+      align-items: center;
+      padding: 14px 16px;
+      gap: 14px;
+      border-bottom: 0.5px solid var(--separator);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .settings-row:last-child { border-bottom: none; }
+    .settings-row:active { background: var(--grey-light); }
+    .settings-row-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .settings-row-icon svg { width: 18px; height: 18px; stroke-width: 2; }
+    .settings-row-text { flex: 1; }
+    .settings-row-title { font-size: 15px; font-weight: 400; color: var(--label); }
+    .settings-row-subtitle { font-size: 13px; color: var(--label3); margin-top: 1px; }
+    .settings-row-arrow { color: var(--label3); }
+    .settings-row-arrow svg { width: 16px; height: 16px; stroke-width: 2.5; }
+    .settings-count-badge {
+      background: var(--blue);
+      color: white;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 10px;
+      min-width: 24px;
+      text-align: center;
+    }
+
+    .settings-about {
+      text-align: center;
+      padding: 32px 20px 16px;
+      color: var(--label3);
+    }
+    .settings-about-icon { font-size: 52px; margin-bottom: 8px; }
+    .settings-about-name { font-size: 18px; font-weight: 700; color: var(--label); margin-bottom: 4px; }
+    .settings-about-ver { font-size: 13px; }
+
+    /* ==================== MODAL / BOTTOM SHEET ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+    .modal-backdrop.visible {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .bottom-sheet {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 210;
+      background: var(--card-bg);
+      border-radius: 24px 24px 0 0;
+      padding: 0 0 env(safe-area-inset-bottom);
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.34,1.1,0.64,1);
+      max-height: 90vh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .bottom-sheet.open { transform: translateY(0); }
+
+    .sheet-handle {
+      width: 36px;
+      height: 5px;
+      background: var(--separator);
+      border-radius: 3px;
+      margin: 10px auto 0;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px 12px;
+      border-bottom: 0.5px solid var(--separator);
+    }
+    .sheet-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--label);
+    }
+    .sheet-cancel {
+      font-size: 17px;
+      color: var(--blue);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      padding: 4px;
+    }
+    .sheet-cancel:active { opacity: 0.7; }
+
+    .sheet-body {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--label3);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .field-input, .field-select {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--grey-light);
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      color: var(--label);
+      font-family: var(--font);
+      -webkit-appearance: none;
+      outline: none;
+      transition: background 0.15s;
+    }
+    @media (prefers-color-scheme: dark) {
+      .field-input, .field-select { background: #2C2C2E; }
+    }
+    .field-input:focus, .field-select:focus { background: var(--blue-light); }
+    .field-select { cursor: pointer; }
+
+    .sheet-actions {
+      display: flex;
+      gap: 10px;
+      padding: 0 20px 16px;
+    }
+    .sheet-btn {
+      flex: 1;
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .sheet-btn:active { transform: scale(0.96); opacity: 0.85; }
+    .sheet-btn.primary { background: var(--blue); color: white; }
+    .sheet-btn.cancel-btn { background: var(--grey-light); color: var(--label); }
+    @media (prefers-color-scheme: dark) {
+      .sheet-btn.cancel-btn { background: #2C2C2E; }
+    }
+
+    /* ==================== TOAST ==================== */
+    #toast-container {
+      position: fixed;
+      bottom: calc(var(--tab-height) + 16px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(50,50,52,0.95);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+      animation: toastIn 0.3s cubic-bezier(0.34,1.56,0.64,1) both;
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+    .toast.fadeout {
+      animation: toastOut 0.3s ease forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.9); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to   { opacity: 0; transform: translateY(8px) scale(0.9); }
+    }
+
+    /* ==================== CONFIRM DIALOG ==================== */
+    .confirm-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+    .confirm-overlay.visible { opacity: 1; pointer-events: all; }
+    .confirm-box {
+      background: var(--card-bg);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 320px;
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      transform: scale(0.9);
+      transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    .confirm-overlay.visible .confirm-box { transform: scale(1); }
+    .confirm-title {
+      text-align: center;
+      font-size: 17px;
+      font-weight: 600;
+      padding: 20px 20px 4px;
+      color: var(--label);
+    }
+    .confirm-msg {
+      text-align: center;
+      font-size: 13px;
+      color: var(--label3);
+      padding: 4px 20px 16px;
+      line-height: 1.5;
+    }
+    .confirm-btns {
+      display: flex;
+      border-top: 0.5px solid var(--separator);
+    }
+    .confirm-btn {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      background: none;
+      font-size: 17px;
+      cursor: pointer;
+      font-family: var(--font);
+      -webkit-appearance: none;
+      border-right: 0.5px solid var(--separator);
+      color: var(--blue);
+      transition: background 0.15s;
+    }
+    .confirm-btn:last-child { border-right: none; }
+    .confirm-btn:active { background: var(--grey-light); }
+    .confirm-btn.destructive { color: var(--red); font-weight: 600; }
+
+    /* ==================== PULL-TO-REFRESH INDICATOR ==================== */
+    .ptr-indicator {
+      text-align: center;
+      padding: 8px;
+      font-size: 13px;
+      color: var(--label3);
+      height: 0;
+      overflow: hidden;
+      transition: height 0.2s;
+    }
+
+    /* ==================== MISC UTILS ==================== */
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="view-container">
+    <!-- List View -->
+    <div id="view-list" class="view active" role="main">
+      <div class="view-header" id="list-header">
+        <div class="header-inner" style="padding-top: calc(env(safe-area-inset-top) + 12px)">
+          <span class="large-title">Mes Colis</span>
+          <div style="display:flex;gap:8px">
+            <button class="header-btn" id="refresh-btn" aria-label="Rafraîchir" title="Rafraîchir">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="search-container">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input type="search" id="search-input" placeholder="Rechercher un colis…" autocomplete="off" autocorrect="off">
+          </div>
+        </div>
+        <div class="filter-chips" id="filter-chips">
+          <button class="chip active" data-filter="all">Tous</button>
+          <button class="chip" data-filter="in_progress">En cours</button>
+          <button class="chip" data-filter="delivered">Livré</button>
+          <button class="chip" data-filter="exception">Problème</button>
+        </div>
+      </div>
+      <div class="packages-list" id="packages-list"></div>
+    </div>
+
+    <!-- Detail View -->
+    <div id="view-detail" class="view" role="main" aria-live="polite"></div>
+
+    <!-- Add / Edit Package View -->
+    <div id="view-add" class="view" role="main">
+      <div class="view-header" id="add-header">
+        <div class="header-inner" style="padding-top: calc(env(safe-area-inset-top) + 12px)">
+          <span class="large-title" id="add-view-title">Nouveau Colis</span>
+        </div>
+      </div>
+      <div class="form-body" id="add-form-body"></div>
+    </div>
+
+    <!-- Settings View -->
+    <div id="view-settings" class="view" role="main">
+      <div class="view-header">
+        <div class="header-inner" style="padding-top: calc(env(safe-area-inset-top) + 12px)">
+          <span class="large-title">Réglages</span>
+        </div>
+      </div>
+      <div id="settings-body"></div>
+    </div>
+  </div>
+
+  <!-- Tab Bar -->
+  <nav id="tab-bar" role="navigation" aria-label="Navigation principale">
+    <button class="tab-item active" data-tab="list" aria-label="Mes Colis">
+      <div class="tab-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      </div>
+      <span class="tab-label">Colis</span>
+    </button>
+    <button class="tab-item" data-tab="add" aria-label="Ajouter un colis">
+      <div class="tab-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      </div>
+      <span class="tab-label">Ajouter</span>
+    </button>
+    <button class="tab-item" data-tab="settings" aria-label="Réglages">
+      <div class="tab-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      </div>
+      <span class="tab-label">Réglages</span>
+    </button>
+  </nav>
+
+  <!-- Add Event Modal -->
+  <div class="modal-backdrop" id="event-backdrop"></div>
+  <div class="bottom-sheet" id="event-sheet" role="dialog" aria-modal="true" aria-label="Ajouter une étape">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title" id="event-sheet-title">Ajouter une étape</span>
+      <button class="sheet-cancel" id="event-sheet-cancel">Annuler</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field-group">
+        <label class="field-label" for="evt-status">Statut</label>
+        <select class="field-select" id="evt-status">
+          <option value="ordered">Commandé</option>
+          <option value="processing">En traitement</option>
+          <option value="shipped">Expédié</option>
+          <option value="in_transit" selected>En transit</option>
+          <option value="out_for_delivery">En livraison</option>
+          <option value="delivered">Livré</option>
+          <option value="exception">Problème</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="evt-desc">Description</label>
+        <input class="field-input" id="evt-desc" type="text" placeholder="Ex: Colis pris en charge par le transporteur">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="evt-location">Lieu (optionnel)</label>
+        <input class="field-input" id="evt-location" type="text" placeholder="Ex: Paris, France">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="evt-datetime">Date et heure</label>
+        <input class="field-input" id="evt-datetime" type="datetime-local">
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button class="sheet-btn cancel-btn" id="event-sheet-cancel2">Annuler</button>
+      <button class="sheet-btn primary" id="event-sheet-save">Ajouter</button>
+    </div>
+  </div>
+
+  <!-- Confirm Dialog -->
+  <div class="confirm-overlay" id="confirm-overlay">
+    <div class="confirm-box">
+      <div class="confirm-title" id="confirm-title"></div>
+      <div class="confirm-msg" id="confirm-msg"></div>
+      <div class="confirm-btns">
+        <button class="confirm-btn" id="confirm-cancel">Annuler</button>
+        <button class="confirm-btn destructive" id="confirm-ok">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" aria-live="assertive" aria-atomic="true"></div>
+</div>
+
+<script>
+// ==================== CONSTANTS & HELPERS ====================
+const STORAGE_KEY = 'colis_tracker_v1';
+
+const STATUS_CONFIG = {
+  ordered:          { label: 'Commandé',     color: '#8E8E93', bg: '#F2F2F7', darkBg: '#2C2C2E' },
+  processing:       { label: 'En traitement',color: '#007AFF', bg: '#E8F2FF', darkBg: '#1C3252' },
+  shipped:          { label: 'Expédié',       color: '#AF52DE', bg: '#F4EBFA', darkBg: '#2C1A3A' },
+  in_transit:       { label: 'En transit',   color: '#FF9500', bg: '#FFF3E0', darkBg: '#332800' },
+  out_for_delivery: { label: 'En livraison', color: '#FFCC00', bg: '#FFFDE0', darkBg: '#332D00' },
+  delivered:        { label: 'Livré ✓',      color: '#34C759', bg: '#E6F9EB', darkBg: '#1A3326' },
+  exception:        { label: 'Problème !',   color: '#FF3B30', bg: '#FFEBEA', darkBg: '#3B1210' },
+};
+
+const CARRIER_CONFIG = {
+  amazon:     { name: 'Amazon Logistics', emoji: '📦' },
+  colissimo:  { name: 'Colissimo',        emoji: '🟡' },
+  chronopost: { name: 'Chronopost',       emoji: '⚡' },
+  dhl:        { name: 'DHL',              emoji: '🟡' },
+  fedex:      { name: 'FedEx',            emoji: '💜' },
+  ups:        { name: 'UPS',              emoji: '🟤' },
+  usps:       { name: 'USPS',             emoji: '🦅' },
+  cainiao:    { name: 'Cainiao',          emoji: '🐦' },
+  other:      { name: 'Autre',            emoji: '📫' },
+};
+
+// Status progression order (for progress bar)
+const STATUS_ORDER = ['ordered','processing','shipped','in_transit','out_for_delivery','delivered'];
+
+const isDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function formatDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatDateTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) + ' · ' +
+    d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDateOnly(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (isNaN(d)) return isoStr;
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+function statusProgress(status) {
+  if (status === 'exception') return { pct: 60, label: 'Incident' };
+  if (status === 'delivered') return { pct: 100, label: 'Livré' };
+  const idx = STATUS_ORDER.indexOf(status);
+  if (idx < 0) return { pct: 0, label: '' };
+  const pct = Math.round(((idx + 1) / STATUS_ORDER.length) * 100);
+  return { pct, label: STATUS_CONFIG[status]?.label || '' };
+}
+
+function statusColor(status) { return STATUS_CONFIG[status]?.color || '#8E8E93'; }
+function statusBg(status) {
+  return isDark()
+    ? (STATUS_CONFIG[status]?.darkBg || '#2C2C2E')
+    : (STATUS_CONFIG[status]?.bg || '#F2F2F7');
+}
+function statusLabel(status) { return STATUS_CONFIG[status]?.label || status; }
+function carrierEmoji(carrier) { return CARRIER_CONFIG[carrier]?.emoji || '📦'; }
+function carrierName(carrier) { return CARRIER_CONFIG[carrier]?.name || 'Autre'; }
+
+function truncate(str, n) {
+  if (!str) return '';
+  if (str.length <= n) return str;
+  return str.slice(0, n - 1) + '…';
+}
+
+function badgeHtml(status) {
+  return `<span class="status-badge" style="color:${statusColor(status)};background:${statusBg(status)}">${statusLabel(status)}</span>`;
+}
+
+function nowDatetimeLocal() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// ==================== DEMO DATA ====================
+function buildDemoData() {
+  const now = Date.now();
+  const day = 86400000;
+
+  return {
+    packages: [
+      {
+        id: 'demo1',
+        name: 'AirPods Pro',
+        carrier: 'amazon',
+        trackingNumber: 'TBA123456789FR',
+        status: 'delivered',
+        orderDate: new Date(now - 6*day).toISOString().slice(0,10),
+        estimatedDelivery: new Date(now - 1*day).toISOString().slice(0,10),
+        notes: 'Cadeau d\'anniversaire. Attention : livraison en point relais.',
+        createdAt: now - 6*day,
+        updatedAt: now - 1*day,
+        events: [
+          { id: uid(), status: 'ordered',    description: 'Commande passée',                    location: 'Amazon.fr',         timestamp: now - 6*day },
+          { id: uid(), status: 'processing', description: 'Commande en cours de préparation',   location: 'Entrepôt Amazon — Boves', timestamp: now - 5*day },
+          { id: uid(), status: 'shipped',    description: 'Colis expédié',                       location: 'Entrepôt Amazon — Boves', timestamp: now - 4*day },
+          { id: uid(), status: 'in_transit', description: 'En cours de transport',               location: 'Hub de tri — Roissy CDG', timestamp: now - 3*day },
+          { id: uid(), status: 'out_for_delivery', description: 'En cours de livraison',         location: 'Paris 11ème',        timestamp: now - 1*day + 3*3600000 },
+          { id: uid(), status: 'delivered',  description: 'Colis livré — Signé par le destinataire', location: 'Paris 11ème',   timestamp: now - 1*day + 8*3600000 },
+        ],
+      },
+      {
+        id: 'demo2',
+        name: 'Sneakers Nike',
+        carrier: 'colissimo',
+        trackingNumber: '6A12345678901',
+        status: 'in_transit',
+        orderDate: new Date(now - 3*day).toISOString().slice(0,10),
+        estimatedDelivery: new Date(now + 2*day).toISOString().slice(0,10),
+        notes: '',
+        createdAt: now - 3*day,
+        updatedAt: now - 12*3600000,
+        events: [
+          { id: uid(), status: 'ordered',    description: 'Commande confirmée',                  location: 'Zalando — France',   timestamp: now - 3*day },
+          { id: uid(), status: 'shipped',    description: 'Pris en charge par Colissimo',        location: 'Lyon Centre de tri',  timestamp: now - 2*day },
+          { id: uid(), status: 'in_transit', description: 'Arrivé au centre de tri régional',    location: 'Paris Sogaris',       timestamp: now - 12*3600000 },
+        ],
+      },
+      {
+        id: 'demo3',
+        name: 'Livre Technique',
+        carrier: 'chronopost',
+        trackingNumber: 'XK789456123FR',
+        status: 'out_for_delivery',
+        orderDate: new Date(now - 2*day).toISOString().slice(0,10),
+        estimatedDelivery: new Date(now).toISOString().slice(0,10),
+        notes: 'Laisser chez le voisin si absent.',
+        createdAt: now - 2*day,
+        updatedAt: now - 2*3600000,
+        events: [
+          { id: uid(), status: 'ordered',    description: 'Commande enregistrée',                location: 'Fnac.com',            timestamp: now - 2*day },
+          { id: uid(), status: 'processing', description: 'Prise en charge Chronopost',          location: 'Rungis Chronopost',   timestamp: now - 1*day - 5*3600000 },
+          { id: uid(), status: 'shipped',    description: 'Départ du hub',                       location: 'Rungis Chronopost',   timestamp: now - 1*day },
+          { id: uid(), status: 'out_for_delivery', description: 'En cours de livraison — Tournée du matin', location: 'Paris 5ème', timestamp: now - 2*3600000 },
+        ],
+      },
+    ],
+  };
+}
+
+// ==================== STATE & STORAGE ====================
+let state = {
+  packages: [],
+  currentView: 'list',
+  selectedPackageId: null,
+  filterStatus: 'all',
+  searchQuery: '',
+  editingPackageId: null, // null = new, else id
+};
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return null;
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ packages: state.packages }));
+  } catch(e) {}
+}
+
+function init() {
+  const data = loadData();
+  if (data && data.packages && data.packages.length > 0) {
+    state.packages = data.packages;
+  } else {
+    const demo = buildDemoData();
+    state.packages = demo.packages;
+    saveData();
+  }
+  render();
+  registerSW();
+  setupScrollHandlers();
+  setupEventListeners();
+}
+
+// ==================== RENDER ENGINE ====================
+function render() {
+  renderPackageList();
+  renderAddForm();
+  renderSettings();
+  if (state.currentView === 'detail' && state.selectedPackageId) {
+    renderDetail(state.selectedPackageId);
+  }
+  syncTabs();
+  syncViews();
+}
+
+function syncTabs() {
+  document.querySelectorAll('.tab-item').forEach(btn => {
+    const tab = btn.dataset.tab;
+    btn.classList.toggle('active',
+      (state.currentView === 'detail' && tab === 'list') ||
+      state.currentView === tab
+    );
+  });
+}
+
+function syncViews() {
+  const views = { list: 'view-list', detail: 'view-detail', add: 'view-add', settings: 'view-settings' };
+  Object.entries(views).forEach(([name, id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle('active', state.currentView === name);
+    el.classList.remove('slide-from-left');
+  });
+}
+
+// ==================== PACKAGE LIST ====================
+function renderPackageList() {
+  const list = document.getElementById('packages-list');
+  if (!list) return;
+
+  let pkgs = state.packages;
+
+  // Filter by status chip
+  if (state.filterStatus === 'in_progress') {
+    pkgs = pkgs.filter(p => p.status !== 'delivered' && p.status !== 'exception');
+  } else if (state.filterStatus === 'delivered') {
+    pkgs = pkgs.filter(p => p.status === 'delivered');
+  } else if (state.filterStatus === 'exception') {
+    pkgs = pkgs.filter(p => p.status === 'exception');
+  }
+
+  // Filter by search
+  if (state.searchQuery.trim()) {
+    const q = state.searchQuery.toLowerCase();
+    pkgs = pkgs.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      p.trackingNumber.toLowerCase().includes(q) ||
+      carrierName(p.carrier).toLowerCase().includes(q)
+    );
+  }
+
+  if (pkgs.length === 0) {
+    list.innerHTML = renderEmptyState();
+    return;
+  }
+
+  list.innerHTML = pkgs.map(p => renderPackageCard(p)).join('');
+}
+
+function renderEmptyState() {
+  if (state.packages.length === 0) {
+    return `<div class="empty-state">
+      <div class="empty-icon">📭</div>
+      <div class="empty-title">Aucun colis</div>
+      <div class="empty-subtitle">Ajoutez votre premier colis pour commencer le suivi.</div>
+      <button class="empty-cta" onclick="switchTab('add')">+ Ajouter un colis</button>
+    </div>`;
+  }
+  return `<div class="empty-state">
+    <div class="empty-icon">🔍</div>
+    <div class="empty-title">Aucun résultat</div>
+    <div class="empty-subtitle">Aucun colis ne correspond à votre recherche ou filtre.</div>
+  </div>`;
+}
+
+function renderPackageCard(pkg) {
+  const latestEvt = pkg.events && pkg.events.length > 0
+    ? [...pkg.events].sort((a,b) => b.timestamp - a.timestamp)[0]
+    : null;
+  const prog = statusProgress(pkg.status);
+  const progressColor = pkg.status === 'delivered' ? '#34C759'
+    : pkg.status === 'exception' ? '#FF3B30'
+    : pkg.status === 'out_for_delivery' ? '#FFCC00'
+    : pkg.status === 'in_transit' ? '#FF9500'
+    : '#007AFF';
+
+  const stepCount = pkg.events ? pkg.events.length : 0;
+  const totalSteps = STATUS_ORDER.length;
+  const stepLabel = stepCount > 0
+    ? `Étape ${Math.min(stepCount, totalSteps)}/${totalSteps}`
+    : 'Aucune étape';
+
+  return `<div class="pkg-card" data-pkg-id="${pkg.id}" role="article">
+    <div class="pkg-card-inner">
+      <div class="pkg-card-top">
+        <div class="carrier-icon">${carrierEmoji(pkg.carrier)}</div>
+        <div class="pkg-info">
+          <div class="pkg-name">${escHtml(pkg.name)}</div>
+          <div class="pkg-tracking">${escHtml(pkg.trackingNumber)}</div>
+        </div>
+        ${badgeHtml(pkg.status)}
+      </div>
+
+      <div class="pkg-card-bottom">
+        <div class="pkg-location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          ${latestEvt && latestEvt.location ? escHtml(truncate(latestEvt.location, 30)) : (latestEvt ? escHtml(truncate(latestEvt.description, 30)) : 'En attente')}
+        </div>
+        <div class="pkg-date">${latestEvt ? formatDate(latestEvt.timestamp) : ''}</div>
+      </div>
+
+      <div class="pkg-progress">
+        <div class="progress-header">
+          <span class="progress-label">${prog.label}</span>
+          <span class="progress-label">${stepLabel}</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${prog.pct}%;background:${progressColor}"></div>
+        </div>
+      </div>
+    </div>
+    <button class="pkg-delete-btn" data-delete-pkg="${pkg.id}" aria-label="Supprimer le colis">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+    </button>
+  </div>`;
+}
+
+// ==================== DETAIL VIEW ====================
+function renderDetail(pkgId) {
+  const pkg = state.packages.find(p => p.id === pkgId);
+  const detail = document.getElementById('view-detail');
+  if (!detail) return;
+  if (!pkg) {
+    detail.innerHTML = `<div class="empty-state"><div class="empty-icon">❓</div><div class="empty-title">Colis introuvable</div></div>`;
+    return;
+  }
+
+  const sortedEvents = pkg.events
+    ? [...pkg.events].sort((a,b) => b.timestamp - a.timestamp)
+    : [];
+
+  const eventsHtml = sortedEvents.length === 0
+    ? `<div style="text-align:center;padding:24px 0;color:var(--label3);font-size:15px">Aucune étape enregistrée.</div>`
+    : sortedEvents.map((evt, i) => {
+        const isLatest = i === 0;
+        const dotColor = statusColor(evt.status);
+        return `<div class="timeline-item" style="animation-delay:${i * 0.06}s">
+          <div class="timeline-left">
+            <div class="timeline-dot ${isLatest ? 'filled' : ''}" style="${isLatest ? `background:${dotColor};box-shadow:0 0 0 4px ${dotColor}22` : `border-color:${dotColor}`}"></div>
+            <div class="timeline-line"></div>
+          </div>
+          <div class="timeline-content ${isLatest ? 'latest' : ''}" ${isLatest ? `style="border-left-color:${dotColor}"` : ''}>
+            <div class="timeline-event-header">
+              <div class="timeline-desc">${escHtml(evt.description || statusLabel(evt.status))}</div>
+              <div class="timeline-time">${formatDateTime(evt.timestamp)}</div>
+            </div>
+            ${evt.location ? `<div class="timeline-location">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              ${escHtml(evt.location)}
+            </div>` : ''}
+            ${isLatest ? `<div style="margin-top:6px">${badgeHtml(evt.status)}</div>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+
+  detail.innerHTML = `
+    <div class="view-header" id="detail-header">
+      <div class="header-inner" style="padding-top: calc(env(safe-area-inset-top) + 12px)">
+        <button class="back-btn" id="detail-back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="15 18 9 12 15 6"/></svg>
+          Colis
+        </button>
+        <div class="detail-header-actions">
+          <button class="header-btn" id="detail-edit-btn" data-pkg-id="${pkg.id}" aria-label="Modifier le colis" title="Modifier">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="header-btn" id="detail-delete-btn" data-pkg-id="${pkg.id}" aria-label="Supprimer le colis" title="Supprimer" style="color:var(--red)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-hero">
+      <div class="detail-hero-top">
+        <div class="detail-carrier-icon">${carrierEmoji(pkg.carrier)}</div>
+        <div class="detail-hero-info">
+          <div class="detail-pkg-name">${escHtml(pkg.name)}</div>
+          <div class="detail-carrier">${carrierName(pkg.carrier)}</div>
+          <div class="detail-tracking-row">
+            <span class="detail-tracking-num" id="copy-tracking" data-tracking="${escHtml(pkg.trackingNumber)}">${escHtml(pkg.trackingNumber)}</span>
+            <span class="detail-copy-hint">Appuyer pour copier</span>
+          </div>
+        </div>
+      </div>
+      <div class="detail-hero-meta">
+        <div class="meta-item">
+          <span class="meta-label">Statut</span>
+          <span class="meta-value">${badgeHtml(pkg.status)}</span>
+        </div>
+        ${pkg.orderDate ? `<div class="meta-item">
+          <span class="meta-label">Commande</span>
+          <span class="meta-value">${formatDateOnly(pkg.orderDate)}</span>
+        </div>` : ''}
+        ${pkg.estimatedDelivery ? `<div class="meta-item">
+          <span class="meta-label">Livraison estimée</span>
+          <span class="meta-value">${formatDateOnly(pkg.estimatedDelivery)}</span>
+        </div>` : ''}
+      </div>
+    </div>
+
+    <div class="detail-actions">
+      <button class="action-btn secondary" id="detail-refresh-btn" data-pkg-id="${pkg.id}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        Rafraîchir
+      </button>
+      <button class="action-btn primary" id="detail-add-evt-btn" data-pkg-id="${pkg.id}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        Ajouter
+      </button>
+    </div>
+
+    <div class="timeline-section">
+      <div class="section-title">Suivi</div>
+      <div class="timeline" id="pkg-timeline">${eventsHtml}</div>
+      <button class="add-event-btn" id="detail-add-evt-btn2" data-pkg-id="${pkg.id}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Ajouter une étape
+      </button>
+      ${pkg.notes ? `<div class="timeline-notes">
+        <div class="notes-label">Notes</div>
+        <div class="notes-text">${escHtml(pkg.notes)}</div>
+      </div>` : ''}
+    </div>
+  `;
+
+  // Re-attach scroll handler for detail
+  detail.addEventListener('scroll', () => {
+    const header = document.getElementById('detail-header');
+    if (header) header.classList.toggle('scrolled', detail.scrollTop > 10);
+  }, { passive: true });
+}
+
+// ==================== ADD / EDIT FORM ====================
+function renderAddForm() {
+  const body = document.getElementById('add-form-body');
+  const title = document.getElementById('add-view-title');
+  if (!body) return;
+
+  const isEdit = !!state.editingPackageId;
+  const pkg = isEdit ? state.packages.find(p => p.id === state.editingPackageId) : null;
+
+  if (title) title.textContent = isEdit ? 'Modifier le Colis' : 'Nouveau Colis';
+
+  const v = pkg || {};
+
+  body.innerHTML = `
+    <div class="form-section">
+      <div class="form-row">
+        <label class="form-label required" for="f-name">Nom du colis</label>
+        <input class="form-input" id="f-name" type="text" placeholder="Ex: AirPods Pro" value="${escHtml(v.name||'')}" required>
+      </div>
+      <div class="form-row">
+        <label class="form-label required" for="f-carrier">Transporteur</label>
+        <select class="form-select" id="f-carrier">
+          ${Object.entries(CARRIER_CONFIG).map(([k,c]) =>
+            `<option value="${k}" ${(v.carrier||'amazon')===k?'selected':''}>${c.emoji} ${c.name}</option>`
+          ).join('')}
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label required" for="f-tracking">N° de suivi</label>
+        <input class="form-input" id="f-tracking" type="text" placeholder="Ex: TBA123456789FR" value="${escHtml(v.trackingNumber||'')}" required autocapitalize="characters" autocorrect="off" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-row">
+        <label class="form-label" for="f-order-date">Date commande</label>
+        <input class="form-input" id="f-order-date" type="date" value="${v.orderDate||''}">
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="f-est-delivery">Livraison estimée</label>
+        <input class="form-input" id="f-est-delivery" type="date" value="${v.estimatedDelivery||''}">
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-row form-textarea-row">
+        <label class="form-label" for="f-notes">Notes</label>
+        <textarea class="form-input form-textarea" id="f-notes" placeholder="Informations supplémentaires…">${escHtml(v.notes||'')}</textarea>
+      </div>
+    </div>
+
+    <button class="submit-btn" id="form-submit-btn">${isEdit ? 'Enregistrer les modifications' : 'Ajouter le colis'}</button>
+    ${isEdit ? `<button class="submit-btn danger" id="form-delete-btn" style="margin-top:12px" data-pkg-id="${state.editingPackageId}">Supprimer ce colis</button>` : ''}
+  `;
+}
+
+// ==================== SETTINGS ====================
+function renderSettings() {
+  const body = document.getElementById('settings-body');
+  if (!body) return;
+
+  const total = state.packages.length;
+  const delivered = state.packages.filter(p => p.status === 'delivered').length;
+  const inTransit = state.packages.filter(p => p.status !== 'delivered' && p.status !== 'exception').length;
+  const exceptions = state.packages.filter(p => p.status === 'exception').length;
+
+  body.innerHTML = `
+    <div class="settings-about">
+      <div class="settings-about-icon">📦</div>
+      <div class="settings-about-name">Suivi Colis</div>
+      <div class="settings-about-ver">Version 1.0.0 · Tous vos colis en un seul endroit</div>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-row" style="cursor:default">
+        <div class="settings-row-icon" style="background:#E8F2FF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#007AFF" stroke-width="2"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 3H8L4 7h16l-4-4z"/></svg>
+        </div>
+        <div class="settings-row-text">
+          <div class="settings-row-title">Total des colis</div>
+          <div class="settings-row-subtitle">${total} colis enregistré${total>1?'s':''}</div>
+        </div>
+        <span class="settings-count-badge">${total}</span>
+      </div>
+      <div class="settings-row" style="cursor:default">
+        <div class="settings-row-icon" style="background:#E6F9EB">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <div class="settings-row-text">
+          <div class="settings-row-title">Colis livrés</div>
+          <div class="settings-row-subtitle">Livraison confirmée</div>
+        </div>
+        <span class="settings-count-badge" style="background:#34C759">${delivered}</span>
+      </div>
+      <div class="settings-row" style="cursor:default">
+        <div class="settings-row-icon" style="background:#FFF3E0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#FF9500" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div class="settings-row-text">
+          <div class="settings-row-title">En cours</div>
+          <div class="settings-row-subtitle">En transit ou en livraison</div>
+        </div>
+        <span class="settings-count-badge" style="background:#FF9500">${inTransit}</span>
+      </div>
+      ${exceptions > 0 ? `<div class="settings-row" style="cursor:default">
+        <div class="settings-row-icon" style="background:#FFEBEA">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#FF3B30" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div class="settings-row-text">
+          <div class="settings-row-title">Incidents</div>
+          <div class="settings-row-subtitle">Colis avec problème</div>
+        </div>
+        <span class="settings-count-badge" style="background:#FF3B30">${exceptions}</span>
+      </div>` : ''}
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-row" id="settings-export">
+        <div class="settings-row-icon" style="background:#E8F2FF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#007AFF" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </div>
+        <div class="settings-row-text">
+          <div class="settings-row-title">Exporter les données</div>
+          <div class="settings-row-subtitle">Sauvegarder en JSON</div>
+        </div>
+        <div class="settings-row-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+      <div class="settings-row" id="settings-reset">
+        <div class="settings-row-icon" style="background:#FFEBEA">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#FF3B30" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        </div>
+        <div class="settings-row-text">
+          <div class="settings-row-title" style="color:var(--red)">Effacer tous les colis</div>
+          <div class="settings-row-subtitle">Suppression définitive</div>
+        </div>
+        <div class="settings-row-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+    </div>
+
+    <div style="text-align:center;padding:16px 0 32px;color:var(--label3);font-size:12px">
+      Données stockées localement sur votre appareil<br>
+      Conçu pour iPhone · PWA
+    </div>
+  `;
+}
+
+// ==================== EVENT LISTENERS ====================
+let longPressTimer = null;
+let activeLongPressCard = null;
+
+function setupEventListeners() {
+  const app = document.getElementById('app');
+
+  // Tab bar
+  document.getElementById('tab-bar').addEventListener('click', e => {
+    const btn = e.target.closest('.tab-item');
+    if (!btn) return;
+    switchTab(btn.dataset.tab);
+  });
+
+  // Delegated clicks on app
+  app.addEventListener('click', e => {
+    // Package card click → detail
+    const card = e.target.closest('.pkg-card');
+    if (card && !e.target.closest('.pkg-delete-btn')) {
+      const id = card.dataset.pkgId;
+      if (id) {
+        openDetail(id);
+        return;
+      }
+    }
+
+    // Delete package button on card
+    const deleteBtn = e.target.closest('[data-delete-pkg]');
+    if (deleteBtn) {
+      e.stopPropagation();
+      confirmDelete(deleteBtn.dataset.deletePkg);
+      return;
+    }
+
+    // Back button in detail
+    if (e.target.closest('#detail-back')) {
+      goBack();
+      return;
+    }
+
+    // Edit button in detail
+    const editBtn = e.target.closest('#detail-edit-btn');
+    if (editBtn) {
+      openEditForm(editBtn.dataset.pkgId);
+      return;
+    }
+
+    // Delete button in detail
+    const detailDelBtn = e.target.closest('#detail-delete-btn');
+    if (detailDelBtn) {
+      confirmDelete(detailDelBtn.dataset.pkgId);
+      return;
+    }
+
+    // Refresh buttons
+    if (e.target.closest('#detail-refresh-btn') || e.target.closest('#refresh-btn')) {
+      animateRefresh(e.target.closest('button'));
+      showToast('✓ Liste actualisée');
+      return;
+    }
+
+    // Add event buttons
+    const addEvtBtn = e.target.closest('#detail-add-evt-btn, #detail-add-evt-btn2');
+    if (addEvtBtn) {
+      openEventSheet(addEvtBtn.dataset.pkgId);
+      return;
+    }
+
+    // Copy tracking number
+    const copyEl = e.target.closest('#copy-tracking');
+    if (copyEl) {
+      copyToClipboard(copyEl.dataset.tracking);
+      return;
+    }
+
+    // Form submit
+    if (e.target.closest('#form-submit-btn')) {
+      submitPackageForm();
+      return;
+    }
+
+    // Form delete
+    const formDelBtn = e.target.closest('#form-delete-btn');
+    if (formDelBtn) {
+      confirmDelete(formDelBtn.dataset.pkgId, true);
+      return;
+    }
+
+    // Filter chips
+    const chip = e.target.closest('.chip[data-filter]');
+    if (chip) {
+      setFilter(chip.dataset.filter);
+      return;
+    }
+
+    // Empty state CTA
+    if (e.target.closest('.empty-cta')) {
+      switchTab('add');
+      return;
+    }
+
+    // Settings actions
+    if (e.target.closest('#settings-export')) {
+      exportData();
+      return;
+    }
+    if (e.target.closest('#settings-reset')) {
+      confirmReset();
+      return;
+    }
+
+    // Long press "show delete" — dismiss on outside click
+    if (!e.target.closest('.pkg-card')) {
+      dismissDeleteButtons();
+    }
+  });
+
+  // Search input
+  const searchInput = document.getElementById('search-input');
+  if (searchInput) {
+    searchInput.addEventListener('input', e => {
+      state.searchQuery = e.target.value;
+      renderPackageList();
+    });
+  }
+
+  // Long press to show delete
+  app.addEventListener('touchstart', e => {
+    const card = e.target.closest('.pkg-card');
+    if (!card || e.target.closest('.pkg-delete-btn')) return;
+    activeLongPressCard = card;
+    longPressTimer = setTimeout(() => {
+      dismissDeleteButtons();
+      card.classList.add('show-delete');
+      if (navigator.vibrate) navigator.vibrate(10);
+    }, 500);
+  }, { passive: true });
+
+  app.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive: true });
+  app.addEventListener('touchend', () => clearTimeout(longPressTimer), { passive: true });
+
+  // Event sheet
+  document.getElementById('event-backdrop').addEventListener('click', closeEventSheet);
+  document.getElementById('event-sheet-cancel').addEventListener('click', closeEventSheet);
+  document.getElementById('event-sheet-cancel2').addEventListener('click', closeEventSheet);
+  document.getElementById('event-sheet-save').addEventListener('click', saveEvent);
+
+  // Confirm dialog
+  document.getElementById('confirm-cancel').addEventListener('click', () => {
+    hideConfirm();
+  });
+}
+
+function setupScrollHandlers() {
+  const listView = document.getElementById('view-list');
+  const listHeader = document.getElementById('list-header');
+  if (listView && listHeader) {
+    listView.addEventListener('scroll', () => {
+      listHeader.classList.toggle('scrolled', listView.scrollTop > 10);
+    }, { passive: true });
+  }
+}
+
+// ==================== NAVIGATION ====================
+function switchTab(tab) {
+  if (tab === 'add') {
+    // Reset edit mode when tapping add tab
+    state.editingPackageId = null;
+    renderAddForm();
+  }
+  if (tab === 'list' && state.currentView === 'detail') {
+    goBack();
+    return;
+  }
+  state.currentView = tab;
+  dismissDeleteButtons();
+  render();
+  // Scroll to top
+  const viewId = { list: 'view-list', add: 'view-add', settings: 'view-settings' }[tab];
+  if (viewId) {
+    const el = document.getElementById(viewId);
+    if (el) el.scrollTop = 0;
+  }
+}
+
+function openDetail(pkgId) {
+  state.selectedPackageId = pkgId;
+  state.currentView = 'detail';
+  dismissDeleteButtons();
+  renderDetail(pkgId);
+  syncTabs();
+  syncViews();
+  document.getElementById('view-detail').scrollTop = 0;
+}
+
+function goBack() {
+  state.currentView = 'list';
+  syncTabs();
+  // Slide back
+  const detail = document.getElementById('view-detail');
+  const list = document.getElementById('view-list');
+  detail.classList.remove('active');
+  list.classList.remove('slide-from-left');
+  list.classList.add('active');
+}
+
+function openEditForm(pkgId) {
+  state.editingPackageId = pkgId;
+  state.currentView = 'add';
+  renderAddForm();
+  syncTabs();
+  syncViews();
+  document.getElementById('view-add').scrollTop = 0;
+}
+
+// ==================== FILTER ==================
+function setFilter(filter) {
+  state.filterStatus = filter;
+  document.querySelectorAll('.chip[data-filter]').forEach(c => {
+    c.classList.toggle('active', c.dataset.filter === filter);
+  });
+  renderPackageList();
+}
+
+// ==================== PACKAGE CRUD ====================
+function submitPackageForm() {
+  const name = document.getElementById('f-name')?.value.trim();
+  const carrier = document.getElementById('f-carrier')?.value;
+  const tracking = document.getElementById('f-tracking')?.value.trim();
+  const orderDate = document.getElementById('f-order-date')?.value;
+  const estDelivery = document.getElementById('f-est-delivery')?.value;
+  const notes = document.getElementById('f-notes')?.value.trim();
+
+  // Validation
+  if (!name) {
+    shakeEl('f-name');
+    showToast('⚠️ Le nom du colis est requis');
+    return;
+  }
+  if (!tracking) {
+    shakeEl('f-tracking');
+    showToast('⚠️ Le numéro de suivi est requis');
+    return;
+  }
+
+  const isEdit = !!state.editingPackageId;
+
+  if (isEdit) {
+    const idx = state.packages.findIndex(p => p.id === state.editingPackageId);
+    if (idx >= 0) {
+      state.packages[idx] = {
+        ...state.packages[idx],
+        name, carrier, trackingNumber: tracking,
+        orderDate: orderDate || null,
+        estimatedDelivery: estDelivery || null,
+        notes: notes || '',
+        updatedAt: Date.now(),
+      };
+      saveData();
+      showToast('✓ Colis modifié');
+      // Go to detail
+      state.currentView = 'detail';
+      state.editingPackageId = null;
+      renderDetail(state.selectedPackageId);
+      syncTabs();
+      syncViews();
+    }
+  } else {
+    const pkg = {
+      id: uid(),
+      name, carrier, trackingNumber: tracking,
+      status: 'ordered',
+      orderDate: orderDate || null,
+      estimatedDelivery: estDelivery || null,
+      notes: notes || '',
+      events: [{
+        id: uid(),
+        status: 'ordered',
+        description: 'Commande enregistrée',
+        location: '',
+        timestamp: Date.now(),
+      }],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    state.packages.unshift(pkg);
+    saveData();
+    showToast('✓ Colis ajouté');
+    // Clear form
+    state.currentView = 'list';
+    state.editingPackageId = null;
+    renderPackageList();
+    syncTabs();
+    syncViews();
+    // Small delay then show
+    setTimeout(() => {
+      document.getElementById('view-add').querySelector('#f-name').value = '';
+      document.getElementById('view-add').querySelector('#f-tracking').value = '';
+    }, 350);
+  }
+}
+
+function deletePackage(pkgId) {
+  state.packages = state.packages.filter(p => p.id !== pkgId);
+  saveData();
+  if (state.currentView === 'detail' && state.selectedPackageId === pkgId) {
+    goBack();
+    setTimeout(() => renderPackageList(), 50);
+  } else if (state.currentView === 'add' && state.editingPackageId === pkgId) {
+    state.editingPackageId = null;
+    state.currentView = 'list';
+    renderPackageList();
+    renderAddForm();
+    syncTabs();
+    syncViews();
+  } else {
+    renderPackageList();
+    renderSettings();
+  }
+  renderSettings();
+  showToast('🗑 Colis supprimé');
+}
+
+function dismissDeleteButtons() {
+  document.querySelectorAll('.pkg-card.show-delete').forEach(c => c.classList.remove('show-delete'));
+}
+
+// ==================== EVENT MODAL ====================
+let currentEventPackageId = null;
+
+function openEventSheet(pkgId) {
+  currentEventPackageId = pkgId;
+  // Reset form
+  document.getElementById('evt-status').value = 'in_transit';
+  document.getElementById('evt-desc').value = '';
+  document.getElementById('evt-location').value = '';
+  document.getElementById('evt-datetime').value = nowDatetimeLocal();
+  // Open
+  document.getElementById('event-backdrop').classList.add('visible');
+  document.getElementById('event-sheet').classList.add('open');
+  setTimeout(() => document.getElementById('evt-desc').focus(), 350);
+}
+
+function closeEventSheet() {
+  document.getElementById('event-backdrop').classList.remove('visible');
+  document.getElementById('event-sheet').classList.remove('open');
+  currentEventPackageId = null;
+}
+
+function saveEvent() {
+  if (!currentEventPackageId) return;
+  const status = document.getElementById('evt-status').value;
+  const desc = document.getElementById('evt-desc').value.trim();
+  const location = document.getElementById('evt-location').value.trim();
+  const dtVal = document.getElementById('evt-datetime').value;
+
+  if (!desc) {
+    document.getElementById('evt-desc').style.animation = 'none';
+    requestAnimationFrame(() => {
+      document.getElementById('evt-desc').style.animation = 'shake 0.4s ease';
+    });
+    return;
+  }
+
+  const ts = dtVal ? new Date(dtVal).getTime() : Date.now();
+  const evt = { id: uid(), status, description: desc, location, timestamp: ts };
+
+  const idx = state.packages.findIndex(p => p.id === currentEventPackageId);
+  if (idx >= 0) {
+    if (!state.packages[idx].events) state.packages[idx].events = [];
+    state.packages[idx].events.push(evt);
+    state.packages[idx].status = status;
+    state.packages[idx].updatedAt = Date.now();
+    saveData();
+
+    closeEventSheet();
+    // Re-render detail if open
+    if (state.currentView === 'detail') {
+      renderDetail(currentEventPackageId);
+    }
+    renderPackageList();
+    renderSettings();
+    showToast('✓ Étape ajoutée');
+  }
+}
+
+// ==================== CONFIRM DIALOG ====================
+let pendingDeleteId = null;
+let pendingDeleteFromAdd = false;
+
+function confirmDelete(pkgId, fromAdd = false) {
+  const pkg = state.packages.find(p => p.id === pkgId);
+  if (!pkg) return;
+  pendingDeleteId = pkgId;
+  pendingDeleteFromAdd = fromAdd;
+  document.getElementById('confirm-title').textContent = 'Supprimer ce colis ?';
+  document.getElementById('confirm-msg').textContent = `"${pkg.name}" sera définitivement supprimé.`;
+  document.getElementById('confirm-overlay').classList.add('visible');
+  document.getElementById('confirm-ok').onclick = () => {
+    hideConfirm();
+    deletePackage(pendingDeleteId);
+  };
+}
+
+function confirmReset() {
+  document.getElementById('confirm-title').textContent = 'Effacer tous les colis ?';
+  document.getElementById('confirm-msg').textContent = 'Tous vos colis seront définitivement supprimés. Cette action est irréversible.';
+  document.getElementById('confirm-overlay').classList.add('visible');
+  document.getElementById('confirm-ok').textContent = 'Effacer tout';
+  document.getElementById('confirm-ok').onclick = () => {
+    hideConfirm();
+    state.packages = [];
+    saveData();
+    renderPackageList();
+    renderSettings();
+    showToast('🗑 Tous les colis supprimés');
+    document.getElementById('confirm-ok').textContent = 'Supprimer';
+  };
+}
+
+function hideConfirm() {
+  document.getElementById('confirm-overlay').classList.remove('visible');
+  pendingDeleteId = null;
+}
+
+// ==================== CLIPBOARD ====================
+async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    showToast('✓ Numéro copié !');
+  } catch(e) {
+    showToast('Impossible de copier');
+  }
+}
+
+// ==================== TOAST ====================
+function showToast(msg) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('fadeout');
+    setTimeout(() => toast.remove(), 350);
+  }, 2500);
+}
+
+// ==================== EXPORT ====================
+function exportData() {
+  const data = JSON.stringify({ packages: state.packages }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `colis-export-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('✓ Export téléchargé');
+}
+
+// ==================== UTILS ====================
+function escHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function shakeEl(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.animation = 'none';
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      el.style.animation = 'shake 0.4s ease';
+    });
+  });
+}
+
+function animateRefresh(btn) {
+  if (!btn) return;
+  const svg = btn.querySelector('svg');
+  if (svg) {
+    svg.style.transition = 'transform 0.6s ease';
+    svg.style.transform = 'rotate(360deg)';
+    setTimeout(() => {
+      svg.style.transition = 'none';
+      svg.style.transform = '';
+    }, 650);
+  }
+}
+
+// ==================== SERVICE WORKER ====================
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+}
+
+// ==================== KEYBOARD AVOIDANCE ====================
+// Prevent keyboard from shifting the layout on iOS
+if (typeof visualViewport !== 'undefined' && visualViewport) {
+  visualViewport.addEventListener('resize', () => {
+    document.documentElement.style.setProperty('--keyboard-height', `${window.innerHeight - visualViewport.height}px`);
+  });
+}
+
+// ==================== COLOR SCHEME CHANGE ====================
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  // Re-render to update dynamic colors
+  if (state.currentView === 'list') renderPackageList();
+  if (state.currentView === 'detail' && state.selectedPackageId) renderDetail(state.selectedPackageId);
+});
+
+// ==================== BOOT ====================
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

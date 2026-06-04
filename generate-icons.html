@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Générateur d'icônes — Suivi Colis</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #F2F2F7;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      gap: 24px;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    h1 { color: #007AFF; margin: 0; }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    canvas { border-radius: 22.5%; display: block; }
+    a {
+      display: inline-block;
+      background: #007AFF;
+      color: white;
+      padding: 12px 28px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    a:hover { background: #0051D5; }
+    p { color: #6e6e73; font-size: 14px; margin: 0; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1>Générateur d'icônes</h1>
+  <p>Cliquez sur chaque bouton pour télécharger l'icône correspondante.<br>Placez les fichiers dans le même dossier que <code>index.html</code>.</p>
+
+  <div class="card">
+    <canvas id="canvas192" width="192" height="192"></canvas>
+    <a id="dl192" download="icon-192.png">Télécharger icon-192.png</a>
+  </div>
+
+  <div class="card">
+    <canvas id="canvas512" width="512" height="512"></canvas>
+    <a id="dl512" download="icon-512.png">Télécharger icon-512.png</a>
+  </div>
+
+  <script>
+    function drawIcon(canvas, size) {
+      const ctx = canvas.getContext('2d');
+      const r = size * 0.22; // corner radius
+
+      // Background gradient
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#0A84FF');
+      grad.addColorStop(1, '#007AFF');
+
+      // Rounded rect background
+      ctx.beginPath();
+      ctx.moveTo(r, 0);
+      ctx.lineTo(size - r, 0);
+      ctx.quadraticCurveTo(size, 0, size, r);
+      ctx.lineTo(size, size - r);
+      ctx.quadraticCurveTo(size, size, size - r, size);
+      ctx.lineTo(r, size);
+      ctx.quadraticCurveTo(0, size, 0, size - r);
+      ctx.lineTo(0, r);
+      ctx.quadraticCurveTo(0, 0, r, 0);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Subtle inner highlight
+      const highlight = ctx.createLinearGradient(0, 0, 0, size * 0.5);
+      highlight.addColorStop(0, 'rgba(255,255,255,0.15)');
+      highlight.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = highlight;
+      ctx.fill();
+
+      // Package emoji
+      ctx.font = `${size * 0.52}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // Shadow for depth
+      ctx.shadowColor = 'rgba(0,0,0,0.25)';
+      ctx.shadowBlur = size * 0.04;
+      ctx.shadowOffsetY = size * 0.03;
+      ctx.fillText('📦', size / 2, size / 2 + size * 0.02);
+
+      return canvas;
+    }
+
+    function setup(canvasId, dlId, size) {
+      const canvas = document.getElementById(canvasId);
+      const dl = document.getElementById(dlId);
+      drawIcon(canvas, size);
+      dl.addEventListener('click', () => {
+        dl.href = canvas.toDataURL('image/png');
+      });
+      // Set initial href too
+      setTimeout(() => { dl.href = canvas.toDataURL('image/png'); }, 100);
+    }
+
+    setup('canvas192', 'dl192', 192);
+    setup('canvas512', 'dl512', 512);
+  </script>
+</body>
+</html>
