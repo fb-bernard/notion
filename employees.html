@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AGPH Ouest — Gestion des horaires</title>
+<style>
+:root {
+  --bg: #f5f5f5;
+  --surface: #fff;
+  --surface2: #f9f9f9;
+  --border: #e0e0e0;
+  --text: #1a1a1a;
+  --text-muted: #666;
+  --accent: #0071e3;
+  --nuit: #3730a3;
+  --nuit-bg: #eef2ff;
+  --jour: #92400e;
+  --jour-bg: #fef3c7;
+  --soir: #6b21a8;
+  --soir-bg: #f3e8ff;
+  --fs-a: #065f46;
+  --fs-a-bg: #d1fae5;
+  --fs-b: #1e3a5f;
+  --fs-b-bg: #dbeafe;
+  --cell-t: #16a34a;
+  --cell-c: #6b7280;
+  --cell-v: #2563eb;
+  --cell-m: #dc2626;
+  --cell-f: #d97706;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.06);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#111;--surface:#1c1c1e;--surface2:#2c2c2e;--border:#3a3a3c;
+    --text:#f5f5f7;--text-muted:#8e8e93;
+    --nuit-bg:#1e1b4b;--jour-bg:#451a03;--soir-bg:#3b0764;
+    --fs-a-bg:#064e3b;--fs-b-bg:#1e3a5f;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:13px;min-height:100vh}
+
+/* ── Header ── */
+.app-header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+.app-header h1{font-size:17px;font-weight:600;letter-spacing:-.3px}
+.app-header small{color:var(--text-muted);font-size:11px}
+
+/* ── Toolbar ── */
+.toolbar{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:53px;z-index:99}
+.search-wrap{position:relative;flex:1;min-width:180px;max-width:320px}
+.search-wrap svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--text-muted)}
+input[type=search]{width:100%;padding:7px 10px 7px 32px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text);font-size:13px;outline:none}
+input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,113,227,.15)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filter-group{display:flex;gap:3px}
+.filter-group label{font-size:11px;color:var(--text-muted);align-self:center;margin-right:2px;white-space:nowrap}
+.chip{padding:4px 10px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:12px;font-weight:500;white-space:nowrap;transition:all .15s}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.nuit.active{background:var(--nuit);border-color:var(--nuit)}
+.chip.jour.active{background:#d97706;border-color:#d97706}
+.chip.soir.active{background:var(--soir);border-color:var(--soir)}
+.toolbar-actions{margin-left:auto;display:flex;gap:6px}
+.btn{padding:6px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:4px;transition:all .15s}
+.btn:hover{background:var(--border)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:#0062c5}
+.date-wrap{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted)}
+.date-wrap input[type=date]{padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text);font-size:12px;outline:none}
+
+/* ── Stats bar ── */
+.stats-bar{display:flex;gap:8px;padding:10px 16px;background:var(--bg);flex-wrap:wrap}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 14px;min-width:90px;flex:1}
+.stat-card .val{font-size:22px;font-weight:700;letter-spacing:-.5px}
+.stat-card .lbl{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
+.stat-card.nuit .val{color:var(--nuit)}
+.stat-card.jour .val{color:#d97706}
+.stat-card.soir .val{color:var(--soir)}
+
+/* ── Table wrapper ── */
+.table-wrap{overflow-x:auto;padding:0 16px 80px}
+table{border-collapse:collapse;width:100%;min-width:900px}
+thead th{background:var(--surface);border-bottom:2px solid var(--border);padding:8px 10px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);white-space:nowrap;position:sticky;top:0;cursor:pointer;user-select:none;z-index:10}
+thead th:hover .sort-icon{opacity:1}
+thead th.sorted{color:var(--accent)}
+.sort-icon{opacity:.3;display:inline-block;margin-left:4px;font-size:9px}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:hover{background:var(--surface2)}
+tbody td{padding:6px 10px;vertical-align:middle}
+.td-poste{font-weight:700;font-size:12px;color:var(--text-muted);white-space:nowrap}
+.td-employes{min-width:200px}
+.emp{display:flex;align-items:center;gap:6px;padding:2px 0}
+.emp-badge{width:22px;height:22px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:var(--text-muted);flex-shrink:0}
+.emp-mat{font-size:10px;color:var(--text-muted);font-weight:600}
+.emp-nom{font-size:12px}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge-nuit{background:var(--nuit-bg);color:var(--nuit)}
+.badge-jour{background:var(--jour-bg);color:var(--jour)}
+.badge-soir{background:var(--soir-bg);color:var(--soir)}
+.badge-a{background:var(--fs-a-bg);color:var(--fs-a)}
+.badge-b{background:var(--fs-b-bg);color:var(--fs-b)}
+.badge-na{background:var(--surface2);color:var(--text-muted);border:1px solid var(--border)}
+.badge-ab{background:linear-gradient(135deg,var(--fs-a-bg) 50%,var(--fs-b-bg) 50%);color:var(--text)}
+.td-horaire{font-size:11px;color:var(--text-muted);white-space:nowrap}
+.td-code{font-family:monospace;font-size:12px;font-weight:600}
+.td-duree{text-align:center;font-weight:700;font-size:12px}
+
+/* ── Day cells ── */
+.days-header-week{display:flex;flex-direction:column;align-items:center;gap:1px}
+.week-label{font-size:9px;color:var(--text-muted)}
+th.day-th{min-width:34px;padding:4px 2px;text-align:center;font-size:10px}
+th.day-th.weekend{background:rgba(0,0,0,.025)}
+td.day-td{padding:3px 2px;text-align:center}
+td.day-td.weekend{background:rgba(0,0,0,.018)}
+.day-cell{width:30px;height:26px;border-radius:5px;border:1.5px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;margin:auto;transition:all .1s;background:transparent}
+.day-cell:hover{border-color:var(--accent);transform:scale(1.1)}
+.day-cell[data-v="T"]{background:#dcfce7;border-color:#16a34a;color:#15803d}
+.day-cell[data-v="C"]{background:#f3f4f6;border-color:#9ca3af;color:#6b7280}
+.day-cell[data-v="V"]{background:#dbeafe;border-color:#3b82f6;color:#1d4ed8}
+.day-cell[data-v="M"]{background:#fee2e2;border-color:#ef4444;color:#dc2626}
+.day-cell[data-v="F"]{background:#fef3c7;border-color:#f59e0b;color:#b45309}
+.day-cell[data-v="R"]{background:#fce7f3;border-color:#ec4899;color:#be185d}
+@media(prefers-color-scheme:dark){
+  .day-cell[data-v="T"]{background:#14532d;border-color:#16a34a;color:#86efac}
+  .day-cell[data-v="C"]{background:#374151;border-color:#6b7280;color:#9ca3af}
+  .day-cell[data-v="V"]{background:#1e3a8a;border-color:#3b82f6;color:#93c5fd}
+  .day-cell[data-v="M"]{background:#7f1d1d;border-color:#ef4444;color:#fca5a5}
+  .day-cell[data-v="F"]{background:#78350f;border-color:#f59e0b;color:#fcd34d}
+  .day-cell[data-v="R"]{background:#831843;border-color:#ec4899;color:#f9a8d4}
+}
+
+/* ── Empty state ── */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text-muted)}
+.empty-state svg{margin-bottom:12px;opacity:.3}
+
+/* ── Tooltip / Legend ── */
+.legend{display:flex;gap:10px;flex-wrap:wrap;padding:6px 16px;background:var(--surface);border-bottom:1px solid var(--border);align-items:center}
+.legend-title{font-size:11px;color:var(--text-muted);font-weight:600}
+.legend-item{display:flex;align-items:center;gap:4px;font-size:11px}
+.legend-dot{width:14px;height:14px;border-radius:3px;border:1.5px solid}
+
+/* ── Count bar ── */
+.count-bar{padding:6px 16px;font-size:12px;color:var(--text-muted);background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.count-bar strong{color:var(--text)}
+
+/* ── Print ── */
+@media print{
+  .toolbar,.stats-bar,.legend,.app-header,.count-bar{display:none!important}
+  .table-wrap{padding:0;overflow:visible}
+  table{font-size:10px}
+  .btn,.chip{display:none}
+  body{background:#fff;color:#000}
+}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>AGPH Ouest — Gestion des horaires</h1>
+  <small id="week-range">Semaine du …</small>
+</div>
+
+<div class="toolbar">
+  <div class="search-wrap">
+    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="search" id="search" placeholder="Nom, matricule, poste, code…" autocomplete="off">
+  </div>
+
+  <div class="filters">
+    <div class="filter-group">
+      <label>Période</label>
+      <button class="chip nuit" data-filter="per" data-val="Nuit">Nuit</button>
+      <button class="chip jour" data-filter="per" data-val="Jour">Jour</button>
+      <button class="chip soir" data-filter="per" data-val="Soir">Soir</button>
+    </div>
+    <div class="filter-group">
+      <label>FS</label>
+      <button class="chip" data-filter="fs" data-val="A">A</button>
+      <button class="chip" data-filter="fs" data-val="B">B</button>
+      <button class="chip" data-filter="fs" data-val="AB">AB</button>
+      <button class="chip" data-filter="fs" data-val="NA">N/A</button>
+    </div>
+    <div class="filter-group">
+      <label>Durée</label>
+      <button class="chip" data-filter="d" data-val="8">8h</button>
+      <button class="chip" data-filter="d" data-val="10">10h</button>
+      <button class="chip" data-filter="d" data-val="12">12h</button>
+    </div>
+    <div class="filter-group">
+      <label>Type</label>
+      <button class="chip" data-filter="type" data-val="B">B</button>
+      <button class="chip" data-filter="type" data-val="D">D</button>
+      <button class="chip" data-filter="type" data-val="G">G</button>
+      <button class="chip" data-filter="type" data-val="H">H</button>
+      <button class="chip" data-filter="type" data-val="K">K</button>
+      <button class="chip" data-filter="type" data-val="L">L</button>
+    </div>
+  </div>
+
+  <div class="toolbar-actions">
+    <div class="date-wrap">
+      <label for="start-date">Sem. 1:</label>
+      <input type="date" id="start-date">
+    </div>
+    <button class="btn" onclick="exportCSV()">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Exporter
+    </button>
+    <button class="btn" onclick="window.print()">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Imprimer
+    </button>
+    <button class="btn btn-primary" onclick="saveAll()">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Sauvegarder
+    </button>
+  </div>
+</div>
+
+<div class="stats-bar" id="stats-bar"></div>
+
+<div class="legend">
+  <span class="legend-title">Codes:</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#dcfce7;border-color:#16a34a"></span> T — Travail</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#f3f4f6;border-color:#9ca3af"></span> C — Congé</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#dbeafe;border-color:#3b82f6"></span> V — Vacances</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#fee2e2;border-color:#ef4444"></span> M — Maladie</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#fef3c7;border-color:#f59e0b"></span> F — Férié</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#fce7f3;border-color:#ec4899"></span> R — Rappel</span>
+  <span style="margin-left:auto;font-size:11px;color:var(--text-muted)">Cliquer sur une cellule pour changer le statut</span>
+</div>
+
+<div class="count-bar" id="count-bar">Chargement…</div>
+
+<div class="table-wrap">
+  <table id="main-table">
+    <thead id="table-head"></thead>
+    <tbody id="table-body"></tbody>
+  </table>
+  <div class="empty-state" id="empty-state" style="display:none">
+    <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <p>Aucun résultat</p>
+    <p style="font-size:12px;margin-top:4px">Modifiez vos filtres ou votre recherche</p>
+  </div>
+</div>
+
+<script>
+const RAW = [{"p":"1001","e":[{"mat":"7458","nom":"Alexandre Blier-Langdeau"},{"mat":"7492","nom":"Remi Leblanc"}],"fs":"A","c":"D1101","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1002","e":[{"mat":"7070","nom":"Adrianne Venne"},{"mat":"7545","nom":"Ming Zhao"}],"fs":"B","c":"D1102","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1003","e":[{"mat":"7412","nom":"Kevin Luca"},{"mat":"7416","nom":"Laurie Lalonde"}],"fs":"B","c":"D1103","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1004","e":[{"mat":"7456","nom":"Stefan Lemay-Lusting"},{"mat":"7679","nom":"Shannon Clarke"}],"fs":"A","c":"D1104","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1005","e":[{"mat":"6615","nom":"Mélanie Perreault"},{"mat":"7585","nom":"Patrick Dubois"}],"fs":"A","c":"D1105","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1006","e":[{"mat":"7404","nom":"Andree-Anne Gauthier-Dumoulin"},{"mat":"7671","nom":"Michaela Passarelli"}],"fs":"B","c":"D1106","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1007","e":[{"mat":"7440","nom":"Victor Dussault"},{"mat":"7511","nom":"Marc-Antoine F Martel"}],"fs":"B","c":"D1107","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1008","e":[{"mat":"7425","nom":"Christina Mascaro"},{"mat":"7636","nom":"Michael Tahoulakian"}],"fs":"B","c":"D1108","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1009","e":[{"mat":"7467","nom":"Maxime Langlois"},{"mat":"7502","nom":"Kamar Moustapha"}],"fs":"B","c":"D1109","d":"12","per":"Nuit","h":"16h → 04h","j":["","","","","","","","","","","","","",""]},{"p":"1010","e":[{"mat":"7215","nom":"Zachary Cormier"},{"mat":"7422","nom":"Laurie Ann Upton"}],"fs":"B","c":"D1110","d":"12","per":"Nuit","h":"17:30:00 → 05:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1011","e":[{"mat":"7157","nom":"Eric Charneau"},{"mat":"7514","nom":"Gabriel Desmanches"}],"fs":"A","c":"D1111","d":"12","per":"Nuit","h":"17:30:00 → 05:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1012","e":[{"mat":"7499","nom":"Emilie Quiroga-Ranger"},{"mat":"7521","nom":"Kyra Rowan"}],"fs":"A","c":"D1112","d":"12","per":"Nuit","h":"17:30:00 → 05:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1013","e":[{"mat":"7576","nom":"Jessica Savard"},{"mat":"7356","nom":"Alice Gohier"}],"fs":"B","c":"D1113","d":"12","per":"Nuit","h":"17:30:00 → 05:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1014","e":[{"mat":"7509","nom":"Kayla Markham-Gazave"},{"mat":"7718","nom":"Melia Simard"}],"fs":"A","c":"D1114","d":"12","per":"Nuit","h":"18h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1015","e":[{"mat":"7625","nom":"Victoria Gregoire"},{"mat":"7651","nom":"Adam Mazzarelli"}],"fs":"A","c":"D1115","d":"12","per":"Nuit","h":"18h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1016","e":[{"mat":"7637","nom":"David Allan"},{"mat":"7719","nom":"Samantha Coutinho"}],"fs":"A","c":"D1116","d":"12","per":"Nuit","h":"18h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1017","e":[{"mat":"7002","nom":"Katherine Georget"},{"mat":"7414","nom":"Carl Turner"}],"fs":"B","c":"D1117","d":"12","per":"Nuit","h":"18h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1018","e":[{"mat":"6387","nom":"Martin Coulombe"},{"mat":"6812","nom":"Nora Elblidi-Gagnon"}],"fs":"B","c":"D1118","d":"12","per":"Nuit","h":"18:30:00 → 06:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1019","e":[{"mat":"7606","nom":"Massimo Ziliotti"},{"mat":"7639","nom":"Gabriel Daviau"}],"fs":"B","c":"D1119","d":"12","per":"Nuit","h":"18:30:00 → 06:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1020","e":[{"mat":"7602","nom":"Joseph Montour"},{"mat":"7614","nom":"Christopher Cunningham"}],"fs":"B","c":"D1120","d":"12","per":"Nuit","h":"18:30:00 → 06:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1021","e":[{"mat":"7344","nom":"Louis Brousseau"},{"mat":"7489","nom":"Melissa Lambert"}],"fs":"A","c":"G1101","d":"10","per":"Nuit","h":"20h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1022","e":[{"mat":"7240","nom":"Christopher Corcoran"},{"mat":"7420","nom":"Tandis Cumming"}],"fs":"B","c":"G1102","d":"10","per":"Nuit","h":"20h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1023","e":[{"mat":"6983","nom":"Lizamarie Deslauriers-Sanderson"},{"mat":"7463","nom":"Alyson Caron"}],"fs":"A","c":"G1103","d":"10","per":"Nuit","h":"20h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1024","e":[{"mat":"7343","nom":"Catherine Legault"},{"mat":"7353","nom":"Grace Wildenmann"}],"fs":"B","c":"G1104","d":"10","per":"Nuit","h":"20h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1035","e":[{"mat":"7460","nom":"Ania St-Germain"},{"mat":"7257","nom":"Kaylee Fredensborg"}],"fs":"B","c":"L1101","d":"10","per":"Nuit","h":"20h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1036","e":[{"mat":"7711","nom":"Amelie Gagne"},{"mat":"7712","nom":"Molly Lafontaine"}],"fs":"A","c":"L1102","d":"10","per":"Nuit","h":"20h → 06h","j":["","","","","","","","","","","","","",""]},{"p":"1025","e":[{"mat":"6893","nom":"Samantha Porteous"},{"mat":"7681","nom":"Chad Leduc"}],"fs":"B","c":"G1105","d":"10","per":"Nuit","h":"20:30:00 → 06:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1026","e":[{"mat":"7403","nom":"Sean Mcclure"},{"mat":"7616","nom":"Gabrielle Zsombor-Murray"}],"fs":"A","c":"G1106","d":"10","per":"Nuit","h":"20:30:00 → 06:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1027","e":[{"mat":"7685","nom":"Amanda Quenneville"},{"mat":"7790","nom":"Ariane Bousquet"}],"fs":"A","c":"G1107","d":"10","per":"Nuit","h":"20:30:00 → 06:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1028","e":[{"mat":"7167","nom":"Erlan Gabriel Farfan"},{"mat":"7516","nom":"Josee Marion"}],"fs":"B","c":"G1108","d":"10","per":"Nuit","h":"20:30:00 → 06:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1029","e":[{"mat":"7611","nom":"Amelie Gascon"},{"mat":"7634","nom":"Stephen Ryan"}],"fs":"B","c":"G1109","d":"10","per":"Nuit","h":"20:30:00 → 06:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1030","e":[{"mat":"6020","nom":"André Vicaire"},{"mat":"7217","nom":"Aprille Lapid"}],"fs":"A","c":"G1110","d":"10","per":"Nuit","h":"21h → 07h","j":["","","","","","","","","","","","","",""]},{"p":"1031","e":[{"mat":"6659","nom":"Karamoko Kaba"},{"mat":"7579","nom":"Jonathan Tabares-Cleofas"}],"fs":"A","c":"G1111","d":"10","per":"Nuit","h":"21h → 07h","j":["","","","","","","","","","","","","",""]},{"p":"1032","e":[{"mat":"6980","nom":"Alexandre Lessard"},{"mat":"7194","nom":"Laurence Vinette"}],"fs":"A","c":"G1112","d":"10","per":"Nuit","h":"21h → 07h","j":["","","","","","","","","","","","","",""]},{"p":"1033","e":[{"mat":"7199","nom":"Ignatius Jun-Hin Chan"},{"mat":"7513","nom":"Ariane Laflamme Cloutier"}],"fs":"A","c":"G1113","d":"10","per":"Nuit","h":"21h → 07h","j":["","","","","","","","","","","","","",""]},{"p":"1034","e":[{"mat":"7599","nom":"Veronika Sinchileev"},{"mat":"7619","nom":"Thomas Lilly Bussiere"}],"fs":"A","c":"G1114","d":"10","per":"Nuit","h":"21h → 07h","j":["","","","","","","","","","","","","",""]},{"p":"1037","e":[{"mat":"7062","nom":"Alain Choinière"},{"mat":"7765","nom":"Camille Rivet"}],"fs":"B","c":"B1201","d":"8","per":"Jour","h":"06h → 14h","j":["","","","","","","","","","","","","",""]},{"p":"1038","e":[{"mat":"7444","nom":"Melissa Fallu"},{"mat":"7559","nom":"Sabrina Robert"}],"fs":"B","c":"B1202","d":"8","per":"Jour","h":"06h → 14h","j":["","","","","","","","","","","","","",""]},{"p":"1039","e":[{"mat":"7349","nom":"Clara Henderson"},{"mat":"7355","nom":"Brianna Francesca Dorrance"}],"fs":"A","c":"B1203","d":"8","per":"Jour","h":"06h → 14h","j":["","","","","","","","","","","","","",""]},{"p":"1040","e":[{"mat":"7385","nom":"Jonathan Martel"},{"mat":"7482","nom":"Karine Lapointe"}],"fs":"B","c":"B1204","d":"8","per":"Jour","h":"06:30:00 → 14:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1106","e":[{"mat":"5768","nom":"Photios F Vamvakidis"},{"mat":"5021","nom":"Barnet Wexler"}],"fs":"NA","c":"K1201","d":"8","per":"Jour","h":"06:30:00 → 14:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1041","e":[{"mat":"7039","nom":"Isabelle Pednault"},{"mat":"7666","nom":"Christian-Jay Carmona"}],"fs":"B","c":"B1205","d":"8","per":"Jour","h":"07h → 15h","j":["","","","","","","","","","","","","",""]},{"p":"1042","e":[{"mat":"7286","nom":"William Wroblewski"},{"mat":"7655","nom":"Medwin Enriquez"}],"fs":"B","c":"B1206","d":"8","per":"Jour","h":"07h → 15h","j":["","","","","","","","","","","","","",""]},{"p":"1043","e":[{"mat":"6498","nom":"Jean-Michel Bonin"},{"mat":"7041","nom":"Vincent Gagnon"}],"fs":"A","c":"B1207","d":"8","per":"Jour","h":"07h → 15h","j":["","","","","","","","","","","","","",""]},{"p":"1107","e":[{"mat":"5890","nom":"Sylvain Bolduc"},{"mat":"5992","nom":"Sylvain Chalifoux"}],"fs":"NA","c":"K1202","d":"8","per":"Jour","h":"07h → 15h","j":["","","","","","","","","","","","","",""]},{"p":"1044","e":[{"mat":"7040","nom":"David MacDonald"},{"mat":"7401","nom":"Pierre-Guillaume Bissonnette"}],"fs":"A","c":"B1208","d":"8","per":"Jour","h":"07:30:00 → 15:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1045","e":[{"mat":"6282","nom":"Chantale Alix"},{"mat":"7276","nom":"Audree Gaudette"}],"fs":"B","c":"B1209","d":"8","per":"Jour","h":"08:30:00 → 16:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1108","e":[{"mat":"6011","nom":"Normand Castonguay"},{"mat":"5895","nom":"Sylvain Charron"}],"fs":"NA","c":"K1203","d":"8","per":"Jour","h":"09:30:00 → 17:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1053","e":[{"mat":"6023","nom":"Daniel Adam"},{"mat":"7334","nom":"Vicky Durand"}],"fs":"A","c":"D1208","d":"12","per":"Jour","h":"06h → 18h","j":["","","","","","","","","","","","","",""]},{"p":"1054","e":[{"mat":"6472","nom":"Laurence Grefford"},{"mat":"6506","nom":"Stéphane Goulet"}],"fs":"B","c":"D1209","d":"12","per":"Jour","h":"06:30:00 → 18:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1055","e":[{"mat":"6471","nom":"Carl Talbot"},{"mat":"6449","nom":"Mathieu Hart"}],"fs":"B","c":"D1210","d":"12","per":"Jour","h":"06:30:00 → 18:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1099","e":[{"mat":"7534","nom":"Anna Baraghis"},{"mat":"7501","nom":"Sara Calado Marques"}],"fs":"B","c":"H1202","d":"12","per":"Jour","h":"06:30:00 → 18:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1048","e":[{"mat":"6273","nom":"Benoit Viens"},{"mat":"6713","nom":"Nicolas Desrosiers"}],"fs":"A","c":"D1203","d":"12","per":"Jour","h":"10h → 22h","j":["","","","","","","","","","","","","",""]},{"p":"1049","e":[{"mat":"6326","nom":"Pascale Levasseur"},{"mat":"6548","nom":"Réjean Masse"}],"fs":"B","c":"D1204","d":"12","per":"Jour","h":"10h → 22h","j":["","","","","","","","","","","","","",""]},{"p":"1050","e":[{"mat":"6666","nom":"Philippe Monast"},{"mat":"6820","nom":"Myriam Dion"}],"fs":"A","c":"D1205","d":"12","per":"Jour","h":"10h → 22h","j":["","","","","","","","","","","","","",""]},{"p":"1051","e":[{"mat":"6818","nom":"Joseph Saingelain"},{"mat":"7335","nom":"Vincent Paradis"}],"fs":"A","c":"D1206","d":"12","per":"Jour","h":"10:30:00 → 22:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1052","e":[{"mat":"6752","nom":"Maxime Desjardins"},{"mat":"6751","nom":"Edmond Catelli Denys"}],"fs":"A","c":"D1207","d":"12","per":"Jour","h":"10:30:00 → 22:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1098","e":[{"mat":"6504","nom":"Brigitte Chapados"},{"mat":"7449","nom":"Mikal Lamoureux"}],"fs":"NA","c":"H1201","d":"12","per":"Jour","h":"11h → 23h","j":["","","","","","","","","","","","","",""]},{"p":"1077","e":[{"mat":"5371","nom":"Mark Dudin"},{"mat":"6358","nom":"Mauricio Munoz"}],"fs":"A","c":"G1222","d":"10 KN","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1067","e":[{"mat":"5071","nom":"Mario Ouellette"},{"mat":"6552","nom":"Gabriel Maftei"}],"fs":"B","c":"G1212","d":"10","per":"Jour","h":"05:30:00 → 15:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1068","e":[{"mat":"6882","nom":"Paolo Guérin"},{"mat":"7354","nom":"Sarah Raymond"}],"fs":"B","c":"G1213","d":"10","per":"Jour","h":"05:30:00 → 15:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1069","e":[{"mat":"6424","nom":"Sébastien Aubut"},{"mat":"6547","nom":"Isabelle Pigeon"}],"fs":"A","c":"G1214","d":"10","per":"Jour","h":"05:30:00 → 15:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1070","e":[{"mat":"6575","nom":"Diane Legros"},{"mat":"7362","nom":"Felix-Olivier Boudreau"}],"fs":"A","c":"G1215","d":"10","per":"Jour","h":"05:30:00 → 15:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1071","e":[{"mat":"6584","nom":"Ovidiu Marius Itoafa"},{"mat":"6817","nom":"Mark Metivier"}],"fs":"B","c":"G1216","d":"10","per":"Jour","h":"05:30:00 → 15:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1100","e":[{"mat":"6291","nom":"Ian Valade"},{"mat":"7168","nom":"Samuel De Rome"}],"fs":"A","c":"L1201","d":"10","per":"Jour","h":"05:30:00 → 15:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1072","e":[{"mat":"6593","nom":"Stéphane Gauvin"},{"mat":"6832","nom":"France Vézina"}],"fs":"A","c":"G1217","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1073","e":[{"mat":"6500","nom":"Jean-François Turgeon"},{"mat":"7484","nom":"Stefan Andrei Bojin"}],"fs":"A","c":"G1218","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1074","e":[{"mat":"6898","nom":"Shahen-Philippe Rémy"},{"mat":"7004","nom":"Mirella Passa"}],"fs":"A","c":"G1219","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1075","e":[{"mat":"5948","nom":"François Aubin"},{"mat":"7494","nom":"Brenda Plante"}],"fs":"B","c":"G1220","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1076","e":[{"mat":"6036","nom":"Pierre Paré"},{"mat":"6540","nom":"Éric Stack"}],"fs":"A","c":"G1221","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1101","e":[{"mat":"7686","nom":"Marc-Antoine Yelle"},{"mat":"7694","nom":"Kevin Cohen"}],"fs":"A","c":"L1202","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1102","e":[{"mat":"6725","nom":"Jonathan Allam"},{"mat":"6800","nom":"Valérie Del Duchetto"}],"fs":"B","c":"L1203","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1103","e":[{"mat":"7086","nom":"Laurie Vesnoc"},{"mat":"7495","nom":"Alex Campeau-Cournoyer"}],"fs":"B","c":"L1204","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1104","e":[{"mat":"7707","nom":"Samuel Daigneault"},{"mat":"7428","nom":"Mark Nadler"}],"fs":"B","c":"L1205","d":"10","per":"Jour","h":"06h → 16h","j":["","","","","","","","","","","","","",""]},{"p":"1078","e":[{"mat":"5375","nom":"Yves Duguay"},{"mat":"5986","nom":"François Hardouin"}],"fs":"A","c":"G1223","d":"10","per":"Jour","h":"06:30:00 → 16:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1079","e":[{"mat":"7287","nom":"William-Fred Velicaria"},{"mat":"7339","nom":"Roman Tenorio"}],"fs":"B","c":"G1224","d":"10","per":"Jour","h":"06:30:00 → 16:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1080","e":[{"mat":"7249","nom":"Jaskaran Sanghera"},{"mat":"7377","nom":"Isabelle Jutras"}],"fs":"B","c":"G1225","d":"10","per":"Jour","h":"06:30:00 → 16:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1081","e":[{"mat":"6419","nom":"France Dubé"},{"mat":"6791","nom":"Éric Hogan"}],"fs":"A","c":"G1226","d":"10","per":"Jour","h":"06:30:00 → 16:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1082","e":[{"mat":"6512","nom":"Sylvain Rivard"},{"mat":"6566","nom":"Jonathan Carignan"}],"fs":"A","c":"G1227","d":"10","per":"Jour","h":"07h → 17h","j":["","","","","","","","","","","","","",""]},{"p":"1083","e":[{"mat":"6926","nom":"Julien Marleau"},{"mat":"7525","nom":"Jessica Marenger-Phelps"}],"fs":"A","c":"G1228","d":"10","per":"Jour","h":"07h → 17h","j":["","","","","","","","","","","","","",""]},{"p":"1084","e":[{"mat":"6532","nom":"Georges Benjamin"},{"mat":"6608","nom":"Marc-André Boucher"}],"fs":"B","c":"G1229","d":"10","per":"Jour","h":"07h → 17h","j":["","","","","","","","","","","","","",""]},{"p":"1085","e":[{"mat":"7289","nom":"Myriam St-Onge"},{"mat":"7311","nom":"Patrick Villeneuve"}],"fs":"B","c":"G1230","d":"10","per":"Jour","h":"07:30:00 → 17:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1086","e":[{"mat":"7261","nom":"Charles-Antoine Lauze"},{"mat":"7613","nom":"Maissa Babouder"}],"fs":"B","c":"G1231","d":"10","per":"Jour","h":"07:30:00 → 17:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1105","e":[{"mat":"6528","nom":"François Lavoie"},{"mat":"7641","nom":"Gabriel Roussel"}],"fs":"AB","c":"L1206","d":"10","per":"Jour","h":"07:30:00 → 17:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1087","e":[{"mat":"6414","nom":"Sylvain St-Vincent Rioux"},{"mat":"6520","nom":"David Viau"}],"fs":"A","c":"G1232","d":"10","per":"Jour","h":"08h → 18h","j":["","","","","","","","","","","","","",""]},{"p":"1088","e":[{"mat":"6315","nom":"Marie-Chantale Sauvé"},{"mat":"6656","nom":"Pierre-Luc Gagnon"}],"fs":"B","c":"G1233","d":"10","per":"Jour","h":"08h → 18h","j":["","","","","","","","","","","","","",""]},{"p":"1089","e":[{"mat":"6760","nom":"Kim Gilbert"},{"mat":"7195","nom":"Samantha Giannone"}],"fs":"A","c":"G1234","d":"10","per":"Jour","h":"08:30:00 → 18:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1090","e":[{"mat":"7082","nom":"Amanda Fournier"},{"mat":"7080","nom":"Émilie Daoust"}],"fs":"B","c":"G1235","d":"10","per":"Jour","h":"08:30:00 → 18:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1091","e":[{"mat":"7242","nom":"Jason Gadoua"},{"mat":"7595","nom":"Vincent Seguin-Blais"}],"fs":"A","c":"G1236","d":"10","per":"Jour","h":"09h → 19h","j":["","","","","","","","","","","","","",""]},{"p":"1092","e":[{"mat":"6572","nom":"Antoine Giguère"},{"mat":"7292","nom":"Jessy Beck"}],"fs":"B","c":"G1237","d":"10","per":"Jour","h":"09h → 19h","j":["","","","","","","","","","","","","",""]},{"p":"1093","e":[{"mat":"7342","nom":"Andree-Pier Dupont-Thibault"},{"mat":"7593","nom":"Alexandre Dussault"}],"fs":"B","c":"G1238","d":"10","per":"Jour","h":"09h → 19h","j":["","","","","","","","","","","","","",""]},{"p":"1094","e":[{"mat":"6935","nom":"Edward Pilkington"},{"mat":"6951","nom":"Caroline Brisson St-Pierre"}],"fs":"B","c":"G1239","d":"10","per":"Jour","h":"09h → 19h","j":["","","","","","","","","","","","","",""]},{"p":"1373","e":[{"mat":"6667","nom":"Sylvain Duguay"},{"mat":"7554","nom":"Othmane Chorfi"}],"fs":"A","c":"G1243","d":"10","per":"Jour","h":"09h → 19h","j":["","","","","","","","","","","","","",""]},{"p":"1374","e":[{"mat":"7140","nom":"Marie-Claude Gauthier"},{"mat":"7296","nom":"Angela Mccarthy"}],"fs":"A","c":"G1244","d":"10","per":"Jour","h":"09h → 19h","j":["","","","","","","","","","","","","",""]},{"p":"1095","e":[{"mat":"6819","nom":"Christine Jack"},{"mat":"7123","nom":"David Corbin"}],"fs":"A","c":"G1240","d":"10","per":"Jour","h":"09:30:00 → 19:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1096","e":[{"mat":"6787","nom":"Kevin Chala"},{"mat":"6904","nom":"Mathieu Lauzon"}],"fs":"B","c":"G1241","d":"10","per":"Jour","h":"09:30:00 → 19:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1097","e":[{"mat":"7259","nom":"Amanda Belliveau"},{"mat":"7507","nom":"Niky Noel"}],"fs":"A","c":"G1242","d":"10","per":"Jour","h":"09:30:00 → 19:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1056","e":[{"mat":"7051","nom":"Marie-Eve Lavoie Lapointe"},{"mat":"7597","nom":"Sebastien Chapadeau"}],"fs":"A","c":"G1201","d":"10","per":"Jour","h":"10h → 20h","j":["","","","","","","","","","","","","",""]},{"p":"1057","e":[{"mat":"7186","nom":"Jasmine Cajolet"},{"mat":"7410","nom":"Kate Genge"}],"fs":"B","c":"G1202","d":"10","per":"Jour","h":"10h → 20h","j":["","","","","","","","","","","","","",""]},{"p":"1058","e":[{"mat":"7226","nom":"Audrey Dumaine"},{"mat":"7426","nom":"Israel Fleury"}],"fs":"B","c":"G1203","d":"10","per":"Jour","h":"10h → 20h","j":["","","","","","","","","","","","","",""]},{"p":"1059","e":[{"mat":"6436","nom":"Vincenzo Di Sandro"},{"mat":"6487","nom":"Olivier St-Pierre"}],"fs":"NA","c":"G1204","d":"10","per":"Jour","h":"10h → 20h","j":["","","","","","","","","","","","","",""]},{"p":"1060","e":[{"mat":"7682","nom":"Arina Mizina"},{"mat":"7394","nom":"David-Alexandre Vargas"}],"fs":"A","c":"G1205","d":"10","per":"Jour","h":"10h → 20h","j":["","","","","","","","","","","","","",""]},{"p":"1061","e":[{"mat":"6809","nom":"Pascal Lavoie"},{"mat":"7375","nom":"Mathieu Vig"}],"fs":"A","c":"G1206","d":"10","per":"Jour","h":"10h → 20h","j":["","","","","","","","","","","","","",""]},{"p":"1062","e":[{"mat":"6931","nom":"Michael Grenier"},{"mat":"6933","nom":"Marie-Pier Dumont"}],"fs":"B","c":"G1207","d":"10","per":"Jour","h":"10h → 20h","j":["","","","","","","","","","","","","",""]},{"p":"1063","e":[{"mat":"7279","nom":"Francis Boyer"},{"mat":"7305","nom":"Nicolas Fouquette"}],"fs":"B","c":"G1208","d":"10","per":"Jour","h":"11:30:00 → 21:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1064","e":[{"mat":"6847","nom":"Genevieve Brien"},{"mat":"7089","nom":"Didier Desgagné-Wells"}],"fs":"A","c":"G1209","d":"10","per":"Jour","h":"11:30:00 → 21:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1065","e":[{"mat":"7045","nom":"Audreyane Campeau-Vachon"},{"mat":"7315","nom":"Pascale Dumontier"}],"fs":"B","c":"G1210","d":"10","per":"Jour","h":"11:30:00 → 21:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1066","e":[{"mat":"7265","nom":"Jean Philippe Belisle-Roy"},{"mat":"7303","nom":"Chloey Quesnel"}],"fs":"A","c":"G1211","d":"10","per":"Jour","h":"11:30:00 → 21:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1110","e":[{"mat":"6831","nom":"Michael Savard"},{"mat":"6998","nom":"Samuel Savy"}],"fs":"A","c":"D1301","d":"12","per":"Soir","h":"12h → 00h","j":["","","","","","","","","","","","","",""]},{"p":"1111","e":[{"mat":"6873","nom":"Guillaume Lavigne"},{"mat":"7470","nom":"Gabriel Gauthier"}],"fs":"B","c":"D1302","d":"12","per":"Soir","h":"12h → 00h","j":["","","","","","","","","","","","","",""]},{"p":"1112","e":[{"mat":"6794","nom":"Maksym Petrenko"},{"mat":"6828","nom":"Jonathan Bonneau"}],"fs":"B","c":"D1303","d":"12","per":"Soir","h":"13h → 01h","j":["","","","","","","","","","","","","",""]},{"p":"1121","e":[{"mat":"6604","nom":"Philippe Carrier"},{"mat":"7269","nom":"Ixhil Diaz Espin"}],"fs":"A","c":"H1301","d":"12","per":"Soir","h":"13h → 01h","j":["","","","","","","","","","","","","",""]},{"p":"1122","e":[{"mat":"6907","nom":"Geneviève Ste-Marie Sergerie"},{"mat":"6957","nom":"Tsung-Wei Chang"}],"fs":"B","c":"H1302","d":"12","per":"Soir","h":"13h → 01h","j":["","","","","","","","","","","","","",""]},{"p":"1113","e":[{"mat":"6466","nom":"Vincent Blanchette"},{"mat":"6781","nom":"Jacques Leblanc"}],"fs":"A","c":"G1301","d":"10","per":"Soir","h":"12h → 22h","j":["","","","","","","","","","","","","",""]},{"p":"1114","e":[{"mat":"6201","nom":"Éric Tremblay"},{"mat":"6741","nom":"Vicky Innes"}],"fs":"B","c":"G1302","d":"10","per":"Soir","h":"14:30:00 → 00:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1115","e":[{"mat":"7367","nom":"Gabrielle Hope Marleau"},{"mat":"7373","nom":"Louis Desnoyers"}],"fs":"A","c":"G1303","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1116","e":[{"mat":"6758","nom":"Emmanuel Nootens"},{"mat":"7312","nom":"Daniel Delas Alas"}],"fs":"B","c":"G1304","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1117","e":[{"mat":"7251","nom":"Anne-Sophie Landry"},{"mat":"7255","nom":"Gabriel Dubuc-Perras"}],"fs":"B","c":"G1305","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1118","e":[{"mat":"7283","nom":"Audrey Gauthier"},{"mat":"7329","nom":"Renee Cote"}],"fs":"B","c":"G1306","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1119","e":[{"mat":"7415","nom":"Shaun Auger"},{"mat":"7523","nom":"Nicolas Mathieu-Belanger"}],"fs":"A","c":"G1307","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1120","e":[{"mat":"7280","nom":"Althea Lalonde"},{"mat":"7360","nom":"Arnaud Poirier"}],"fs":"B","c":"G1308","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1123","e":[{"mat":"7151","nom":"Caroline Noël"},{"mat":"7623","nom":"Ariana Rassi"}],"fs":"B","c":"L1301","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1124","e":[{"mat":"7526","nom":"Indy Guillaume-Antoine"},{"mat":"6838","nom":"Jessica Cournoyer"}],"fs":"B","c":"L1302","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]},{"p":"1125","e":[{"mat":"7024","nom":"Maxime Maurice"},{"mat":"7254","nom":"Marc Gagnon"}],"fs":"A","c":"L1303","d":"10","per":"Soir","h":"15:30:00 → 01:30:00","j":["","","","","","","","","","","","","",""]}];
+
+// Days of week labels
+const DAY_LABELS = ['D','L','M','M','J','V','S'];
+const DAY_FULL = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+const CYCLE = ['','T','C','V','M','F','R'];
+const WEEKEND_COLS = [0,6,7,13]; // col indices that are weekend
+
+// State
+let data = RAW.map((r,i) => ({...r, _id:i, j:[...r.j]}));
+let filters = {per:new Set(), fs:new Set(), d:new Set(), type:new Set()};
+let searchQ = '';
+let sortCol = null;
+let sortDir = 1;
+let startDate = null;
+
+// Load saved state
+function loadState(){
+  try {
+    const saved = localStorage.getItem('agph-ouest-jours');
+    if(saved){
+      const map = JSON.parse(saved);
+      data.forEach(r => { if(map[r.p]) r.j = map[r.p]; });
+    }
+    const sd = localStorage.getItem('agph-ouest-startdate');
+    if(sd) {
+      document.getElementById('start-date').value = sd;
+      startDate = new Date(sd + 'T00:00:00');
+    }
+  } catch(e){}
+}
+
+function saveAll(){
+  const map = {};
+  data.forEach(r => { map[r.p] = r.j; });
+  localStorage.setItem('agph-ouest-jours', JSON.stringify(map));
+  const sd = document.getElementById('start-date').value;
+  if(sd) localStorage.setItem('agph-ouest-startdate', sd);
+  showToast('Sauvegardé ✓');
+}
+
+function showToast(msg){
+  let t = document.getElementById('toast');
+  if(!t){ t = document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:8px 18px;border-radius:20px;font-size:13px;z-index:9999;transition:opacity .3s'; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.opacity='0', 2000);
+}
+
+// Date helpers
+function getDateForCol(colIndex){
+  if(!startDate) return null;
+  const d = new Date(startDate);
+  d.setDate(d.getDate() + colIndex);
+  return d;
+}
+function fmtDate(d){ if(!d) return ''; return d.getDate()+'/'+(d.getMonth()+1); }
+function isWeekend(colIndex){ return colIndex%7===0 || colIndex%7===6; }
+
+// Build header
+function buildHeader(){
+  const th = document.getElementById('table-head');
+  th.innerHTML = '';
+  const tr = document.createElement('tr');
+  const cols = [
+    {key:'p', label:'Poste', w:'60px'},
+    {key:'e', label:'Employés', w:'220px'},
+    {key:'per', label:'Période', w:'80px'},
+    {key:'fs', label:'FS', w:'50px'},
+    {key:'c', label:'Code', w:'70px'},
+    {key:'d', label:'Durée', w:'55px'},
+    {key:'h', label:'Horaire', w:'130px'},
+  ];
+  cols.forEach(col => {
+    const td = document.createElement('th');
+    td.dataset.key = col.key;
+    td.style.minWidth = col.w;
+    const icon = document.createElement('span');
+    icon.className = 'sort-icon';
+    icon.textContent = sortCol===col.key ? (sortDir===1?'▲':'▼') : '↕';
+    td.innerHTML = col.label;
+    td.appendChild(icon);
+    if(sortCol===col.key) td.classList.add('sorted');
+    td.onclick = () => doSort(col.key);
+    tr.appendChild(td);
+  });
+  // Day columns: 2 weeks × 7 days
+  for(let i=0; i<14; i++){
+    const td = document.createElement('th');
+    td.className = 'day-th' + (isWeekend(i) ? ' weekend' : '');
+    const d = getDateForCol(i);
+    const weekNum = i < 7 ? 'S1' : 'S2';
+    td.innerHTML = `<div class="days-header-week"><span class="week-label">${weekNum}</span><span>${DAY_LABELS[i%7]}</span>${d?`<span style="font-size:9px;color:var(--text-muted)">${fmtDate(d)}</span>`:''}`;
+    tr.appendChild(td);
+  }
+  th.appendChild(tr);
+}
+
+// Build body
+function buildBody(){
+  const filtered = getFiltered();
+  const tbody = document.getElementById('table-body');
+  const empty = document.getElementById('empty-state');
+  updateStats(filtered);
+  updateCountBar(filtered.length);
+
+  if(filtered.length === 0){
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  const frag = document.createDocumentFragment();
+  filtered.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.dataset.id = row._id;
+
+    // Poste
+    td(tr, `<span class="td-poste">${row.p}</span>`);
+
+    // Employés
+    const empHtml = row.e.map(e =>
+      `<div class="emp"><span class="emp-badge">${initials(e.nom)}</span><span class="emp-mat">${e.mat}</span><span class="emp-nom">${e.nom}</span></div>`
+    ).join('');
+    td(tr, `<div class="td-employes">${empHtml}</div>`);
+
+    // Période
+    td(tr, `<span class="badge badge-${row.per.toLowerCase()}">${row.per}</span>`);
+
+    // FS
+    td(tr, `<span class="badge badge-${row.fs.toLowerCase()}">${row.fs}</span>`);
+
+    // Code
+    td(tr, `<span class="td-code">${row.c}</span>`);
+
+    // Durée
+    td(tr, `<span class="td-duree">${row.d}h</span>`);
+
+    // Horaire
+    td(tr, `<span class="td-horaire">${row.h}</span>`);
+
+    // Day cells
+    for(let i=0; i<14; i++){
+      const cell = document.createElement('td');
+      cell.className = 'day-td' + (isWeekend(i) ? ' weekend' : '');
+      const val = row.j[i] || '';
+      const div = document.createElement('div');
+      div.className = 'day-cell';
+      div.dataset.v = val;
+      div.dataset.rowid = row._id;
+      div.dataset.col = i;
+      div.textContent = val;
+      div.onclick = () => cycleCell(div);
+      cell.appendChild(div);
+      tr.appendChild(cell);
+    }
+
+    frag.appendChild(tr);
+  });
+  tbody.innerHTML = '';
+  tbody.appendChild(frag);
+}
+
+function td(tr, html){
+  const t = document.createElement('td');
+  t.innerHTML = html;
+  tr.appendChild(t);
+}
+
+function initials(nom){
+  const parts = nom.trim().split(/\s+/);
+  return (parts[0][0]+(parts[parts.length-1][0]||'')).toUpperCase();
+}
+
+function cycleCell(div){
+  const rowId = +div.dataset.rowid;
+  const col = +div.dataset.col;
+  const cur = div.dataset.v || '';
+  const idx = CYCLE.indexOf(cur);
+  const next = CYCLE[(idx+1)%CYCLE.length];
+  div.dataset.v = next;
+  div.textContent = next;
+  data[rowId].j[col] = next;
+}
+
+function getFiltered(){
+  let result = data;
+  if(searchQ){
+    const q = searchQ.toLowerCase();
+    result = result.filter(r =>
+      r.p.includes(q) ||
+      r.c.toLowerCase().includes(q) ||
+      r.h.toLowerCase().includes(q) ||
+      r.e.some(e => e.nom.toLowerCase().includes(q) || e.mat.includes(q))
+    );
+  }
+  if(filters.per.size) result = result.filter(r => filters.per.has(r.per));
+  if(filters.fs.size) result = result.filter(r => filters.fs.has(r.fs));
+  if(filters.d.size) result = result.filter(r => filters.d.has(r.d.split(' ')[0]));
+  if(filters.type.size) result = result.filter(r => filters.type.has(r.c[0]));
+  if(sortCol) {
+    result = [...result].sort((a,b) => {
+      let av = a[sortCol], bv = b[sortCol];
+      if(sortCol==='e') { av = a.e[0]?.nom||''; bv = b.e[0]?.nom||''; }
+      if(av < bv) return -sortDir;
+      if(av > bv) return sortDir;
+      return 0;
+    });
+  }
+  return result;
+}
+
+function updateStats(filtered){
+  const bar = document.getElementById('stats-bar');
+  const total = filtered.length;
+  const nuit = filtered.filter(r=>r.per==='Nuit').length;
+  const jour = filtered.filter(r=>r.per==='Jour').length;
+  const soir = filtered.filter(r=>r.per==='Soir').length;
+  const emps = filtered.reduce((s,r)=>s+r.e.length,0);
+  bar.innerHTML = `
+    <div class="stat-card"><div class="val">${total}</div><div class="lbl">Postes</div></div>
+    <div class="stat-card"><div class="val">${emps}</div><div class="lbl">Employés</div></div>
+    <div class="stat-card nuit"><div class="val">${nuit}</div><div class="lbl">Nuit</div></div>
+    <div class="stat-card jour"><div class="val">${jour}</div><div class="lbl">Jour</div></div>
+    <div class="stat-card soir"><div class="val">${soir}</div><div class="lbl">Soir</div></div>
+  `;
+}
+
+function updateCountBar(n){
+  const total = data.length;
+  const bar = document.getElementById('count-bar');
+  if(n === total) bar.innerHTML = `<strong>${n}</strong> postes affichés`;
+  else bar.innerHTML = `<strong>${n}</strong> postes affichés sur <strong>${total}</strong> — <a href="#" onclick="clearFilters();return false" style="color:var(--accent)">Effacer les filtres</a>`;
+}
+
+function clearFilters(){
+  filters = {per:new Set(), fs:new Set(), d:new Set(), type:new Set()};
+  document.getElementById('search').value = '';
+  searchQ = '';
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  render();
+}
+
+function doSort(key){
+  if(sortCol===key) sortDir = -sortDir;
+  else { sortCol=key; sortDir=1; }
+  render();
+}
+
+function render(){
+  buildHeader();
+  buildBody();
+  updateWeekRange();
+}
+
+function updateWeekRange(){
+  const el = document.getElementById('week-range');
+  if(!startDate){ el.textContent='Semaine du …'; return; }
+  const end = new Date(startDate);
+  end.setDate(end.getDate()+13);
+  const fmt = d => d.toLocaleDateString('fr-CA',{day:'numeric',month:'long'});
+  el.textContent = `Semaine du ${fmt(startDate)} au ${fmt(end)}`;
+}
+
+// Export
+function exportCSV(){
+  const filtered = getFiltered();
+  const days = Array.from({length:14},(_,i)=>{
+    const d = getDateForCol(i);
+    return d ? `${DAY_LABELS[i%7]} ${fmtDate(d)}` : `S${Math.floor(i/7)+1}-${DAY_LABELS[i%7]}`;
+  });
+  const headers = ['Poste','Employé 1','Mat. 1','Employé 2','Mat. 2','Période','FS','Code','Durée','Horaire',...days];
+  const rows = filtered.map(r => [
+    r.p,
+    r.e[0]?.nom||'', r.e[0]?.mat||'',
+    r.e[1]?.nom||'', r.e[1]?.mat||'',
+    r.per, r.fs, r.c, r.d+'h', r.h,
+    ...r.j
+  ]);
+  const csv = [headers,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
+  const blob = new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `AGPH_Ouest_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// Init
+document.getElementById('search').addEventListener('input', e => {
+  searchQ = e.target.value.trim();
+  render();
+});
+
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const filter = chip.dataset.filter;
+    const val = chip.dataset.val;
+    if(filters[filter].has(val)){ filters[filter].delete(val); chip.classList.remove('active'); }
+    else { filters[filter].add(val); chip.classList.add('active'); }
+    render();
+  });
+});
+
+document.getElementById('start-date').addEventListener('change', e => {
+  startDate = e.target.value ? new Date(e.target.value+'T00:00:00') : null;
+  render();
+});
+
+// Default start date = Monday of current week
+(function(){
+  const today = new Date();
+  const day = today.getDay();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - (day===0?6:day-1));
+  const iso = monday.toISOString().slice(0,10);
+  document.getElementById('start-date').value = iso;
+  startDate = new Date(iso+'T00:00:00');
+})();
+
+loadState();
+render();
+</script>
+</body>
+</html>
